@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke-linecap="round" stroke-linejoin="round" width="440" height="360" viewBox="0 0 440 360" stroke-width="1.5">
+      <g stroke="#cfdff3" fill="none">
+        <g transform="translate(81 54) rotate(12) scale(1.7916666666666667)"><path d="M3 10 21 3l-5 18-5-7-8-4Z M11 14 21 3"/></g>
+        <path d="M89 83c-16 31-50 29-43 12 7-13 33 19-27 44" stroke-dasharray="4 6"/>
+        <g transform="translate(314 42) rotate(-13) scale(1.5)"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="m4 17 4-4 3 3 5-6 5 5"/></g>
+        <g transform="translate(157 286) rotate(12) scale(1.125)"><path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="18" cy="15.5" rx="3" ry="2.5"/></g>
+        <g transform="translate(369 207) rotate(-25) scale(1.375)"><path d="m20 11-8.6 8.6a6 6 0 0 1-8.5-8.5L12 2a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.8L14 5.8"/></g>
+        <g transform="translate(58 238) rotate(14) scale(1.3333333333333333)"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Zm0 0v7h7M8 13h8m-8 4h5"/></g>
+        <g transform="translate(242 158) rotate(14) scale(1.25)"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></g>
+        <path d="M0 11C0 1 16-4 22 6c10-3 15 11 5 14H3C-5 20-6 13 0 11Z" transform="translate(284 286) rotate(-9)"/>
+        <g transform="translate(146 177) rotate(-12)">
+          <rect x="-15" y="-12" width="30" height="23" rx="10"/><path d="M-5 11l-7 6 1-8M-6-2v1m11-1v1M-3 3q3 3 6 0"/>
+        </g>
+        <path d="m224 68 4-20 8 26 5-13 5 5h9m-42 2h11" transform="rotate(-8 234 60)"/>
+        <path d="M0-8Q1-1 7 0 1 1 0 8-1 1-7 0-1-1 0-8Z" transform=" translate(390 111)"/><path d="M0-8Q1-1 7 0 1 1 0 8-1 1-7 0-1-1 0-8Z" transform="translate(201 61) scale(.5) translate(401 122)"/>
+        <path d="M0-8Q1-1 7 0 1 1 0 8-1 1-7 0-1-1 0-8Z" transform=" translate(86 335)"/><path d="M0-8Q1-1 7 0 1 1 0 8-1 1-7 0-1-1 0-8Z" transform=" translate(206 222)"/><path d="M0-8Q1-1 7 0 1 1 0 8-1 1-7 0-1-1 0-8Z" transform=" translate(165 31)"/>
+        <path d="M16 29h9m-4-4v9m291 173h10m-5-5v10M109 233h9m-4-5v10m257 72h11m-5-5v11"/>
+        <circle cx="155" cy="106" r="3"/><circle cx="404" cy="44" r="3"/><circle cx="244" cy="324" r="4"/>
+        <circle cx="335" cy="135" r="3.5"/><circle cx="26" cy="196" r="4"/><circle cx="228" cy="120" r="3"/>
+        <path d="M25 302q6-12 12 0t12 0m340-37q6-12 12 0t12 0M182 247l4 4m-2-12 7 1m-18 6 1 7"/>
+      </g>
+    </svg>

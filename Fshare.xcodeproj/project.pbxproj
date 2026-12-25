@@ -1,0 +1,143 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		591F688F6A87DBA84E49B6B5 = {isa = PBXBuildFile; fileRef = 761549BF288E454C84CC2ABD; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1BFB719B294FC724847342B7 = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (591F688F6A87DBA84E49B6B5, ); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		E09A34D9BEC6C2ED9862629C /* Fshare.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Fshare.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A18B8EB269966DA9377E66E5 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, ); target = 4AFFE367F3E2FEA225B5D3FA; };
+		080927CF253631F3BE1F1295 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Api.swift, Files.swift, Server.swift, ); target = 082DE2C4CAFF57CCE6D8419B; };
+		E31AE46B9E01CAA1CD6DF458 /* Fshare */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (A18B8EB269966DA9377E66E5, 080927CF253631F3BE1F1295, ); path = Fshare; sourceTree = "<group>"; };
+		3B29993A9F56F838FB70C624 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		D77710BF62DACE6AE27FA7FD = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A04C2DF2B880DADDFE151688 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		4AFFE367F3E2FEA225B5D3FA /* Fshare */ = {isa = PBXNativeTarget; buildConfigurationList = 5DCBC96ED7B45266C872D3C4; buildPhases = (3B29993A9F56F838FB70C624, D77710BF62DACE6AE27FA7FD, A04C2DF2B880DADDFE151688, 1BFB719B294FC724847342B7, ); buildRules = (); dependencies = (E1BA8A198DF36EB120F74CC9, ); fileSystemSynchronizedGroups = (E31AE46B9E01CAA1CD6DF458, ); name = Fshare; productName = Fshare; productReference = E09A34D9BEC6C2ED9862629C; productType = "com.apple.product-type.application"; };
+		7EF77691337BC90DEF1A23D5 /* FshareTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FshareTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C92EBFEACF027D0F96773B46 /* FshareTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = FshareTests; sourceTree = "<group>"; };
+		971DC542B0CAEF3EC9662F9C = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		3E15C871FFAFBCD7E1D93595 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		13D4D6760741EDE151F88780 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		586438413B63406FDD0EB867 /* FshareTests */ = {isa = PBXNativeTarget; buildConfigurationList = D9C627DB11DE86BF1E799DDD; buildPhases = (971DC542B0CAEF3EC9662F9C, 3E15C871FFAFBCD7E1D93595, 13D4D6760741EDE151F88780, ); buildRules = (); dependencies = (CFCE1DEDAAEF902587185870, ); fileSystemSynchronizedGroups = (C92EBFEACF027D0F96773B46, ); name = FshareTests; productName = FshareTests; productReference = 7EF77691337BC90DEF1A23D5; productType = "com.apple.product-type.bundle.unit-test"; };
+		761549BF288E454C84CC2ABD /* FshareShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FshareShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2B9F97A8D812F27A5A5DCB60 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; membershipExceptions = (Info.plist, ); target = 082DE2C4CAFF57CCE6D8419B; };
+		29127CFF9768EE2AA732BE89 /* FshareShare */ = {isa = PBXFileSystemSynchronizedRootGroup; exceptions = (2B9F97A8D812F27A5A5DCB60, ); path = FshareShare; sourceTree = "<group>"; };
+		875144271D12FE20D06F5996 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		5ABEE7DAEF022CB06FB0BB3E = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		76871237C595B79B8721382A = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		082DE2C4CAFF57CCE6D8419B /* FshareShare */ = {isa = PBXNativeTarget; buildConfigurationList = 54B679D3AA129AE79DC1ECA4; buildPhases = (875144271D12FE20D06F5996, 5ABEE7DAEF022CB06FB0BB3E, 76871237C595B79B8721382A, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (29127CFF9768EE2AA732BE89, ); name = FshareShare; productName = FshareShare; productReference = 761549BF288E454C84CC2ABD; productType = "com.apple.product-type.app-extension"; };
+		AA14C9FC714C6A44BA86EF10 = {isa = PBXContainerItemProxy; containerPortal = 98FDFAF54C6D559C1D02CA4A; proxyType = 1; remoteGlobalIDString = 4AFFE367F3E2FEA225B5D3FA; remoteInfo = app; };
+		CFCE1DEDAAEF902587185870 = {isa = PBXTargetDependency; target = 4AFFE367F3E2FEA225B5D3FA; targetProxy = AA14C9FC714C6A44BA86EF10; };
+		D498BB86CB2AD0B6F9635BC2 = {isa = PBXContainerItemProxy; containerPortal = 98FDFAF54C6D559C1D02CA4A; proxyType = 1; remoteGlobalIDString = 082DE2C4CAFF57CCE6D8419B; remoteInfo = share; };
+		E1BA8A198DF36EB120F74CC9 = {isa = PBXTargetDependency; target = 082DE2C4CAFF57CCE6D8419B; targetProxy = D498BB86CB2AD0B6F9635BC2; };
+		9287B533218BD137BC8E599C = {isa = PBXGroup; children = (E09A34D9BEC6C2ED9862629C, 7EF77691337BC90DEF1A23D5, 761549BF288E454C84CC2ABD, ); name = Products; sourceTree = "<group>"; };
+		E5814FEFED0530AAA1D1DA75 = {isa = PBXGroup; children = (E31AE46B9E01CAA1CD6DF458, C92EBFEACF027D0F96773B46, 29127CFF9768EE2AA732BE89, 9287B533218BD137BC8E599C, ); sourceTree = "<group>"; };
+		98FDFAF54C6D559C1D02CA4A = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 1620; }; buildConfigurationList = 8AC22ED7B5C39CCCF4651CC2; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, id, Base, ); mainGroup = E5814FEFED0530AAA1D1DA75; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = 9287B533218BD137BC8E599C; projectDirPath = ""; projectRoot = ""; targets = (4AFFE367F3E2FEA225B5D3FA, 586438413B63406FDD0EB867, 082DE2C4CAFF57CCE6D8419B, ); };
+		D5F15A0DF9BF412D5A1939D5 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			ALWAYS_SEARCH_USER_PATHS = NO;
+			CLANG_ENABLE_MODULES = YES;
+			COPY_PHASE_STRIP = NO;
+			CODE_SIGN_STYLE = Automatic;
+			CURRENT_PROJECT_VERSION = 1;
+			MARKETING_VERSION = 1.0;
+			ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+			SDKROOT = iphoneos;
+			SWIFT_VERSION = 6.0;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			GENERATE_INFOPLIST_FILE = YES;
+			GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+			DEBUG_INFORMATION_FORMAT = dwarf;
+			ENABLE_TESTABILITY = YES;
+			ONLY_ACTIVE_ARCH = YES;
+			SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+			SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			GCC_OPTIMIZATION_LEVEL = 0;
+		}; name = Debug; };
+		ACA09536264F8C275630B56C /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			ALWAYS_SEARCH_USER_PATHS = NO;
+			CLANG_ENABLE_MODULES = YES;
+			COPY_PHASE_STRIP = NO;
+			CODE_SIGN_STYLE = Automatic;
+			CURRENT_PROJECT_VERSION = 1;
+			MARKETING_VERSION = 1.0;
+			ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+			SDKROOT = iphoneos;
+			SWIFT_VERSION = 6.0;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			GENERATE_INFOPLIST_FILE = YES;
+			GCC_TREAT_WARNINGS_AS_ERRORS = YES;
+			DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			SWIFT_COMPILATION_MODE = wholemodule;
+			VALIDATE_PRODUCT = YES;
+		}; name = Release; };
+		8AC22ED7B5C39CCCF4651CC2 = {isa = XCConfigurationList; buildConfigurations = (D5F15A0DF9BF412D5A1939D5, ACA09536264F8C275630B56C, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F2B2E0149C770811D3122C5A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			PRODUCT_BUNDLE_IDENTIFIER = id.situs.fshare;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+			INFOPLIST_FILE = Fshare/Info.plist;
+			CODE_SIGN_ENTITLEMENTS = Fshare.entitlements;
+			INFOPLIST_KEY_CFBundleDisplayName = fshare;
+			INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+			INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+			INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+		}; name = Debug; };
+		E860ABC81AD7C47012973AD3 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			PRODUCT_BUNDLE_IDENTIFIER = id.situs.fshare;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", );
+			INFOPLIST_FILE = Fshare/Info.plist;
+			CODE_SIGN_ENTITLEMENTS = Fshare.entitlements;
+			INFOPLIST_KEY_CFBundleDisplayName = fshare;
+			INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+			INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+			INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+			INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+		}; name = Release; };
+		5DCBC96ED7B45266C872D3C4 = {isa = XCConfigurationList; buildConfigurations = (F2B2E0149C770811D3122C5A, E860ABC81AD7C47012973AD3, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		51C3577D6701088438056818 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			BUNDLE_LOADER = "$(TEST_HOST)";
+			TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Fshare.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Fshare";
+			PRODUCT_BUNDLE_IDENTIFIER = id.situs.fshare.tests;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+		}; name = Debug; };
+		900AA8F3D502C6658F95B1C7 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			BUNDLE_LOADER = "$(TEST_HOST)";
+			TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Fshare.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Fshare";
+			PRODUCT_BUNDLE_IDENTIFIER = id.situs.fshare.tests;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+		}; name = Release; };
+		D9C627DB11DE86BF1E799DDD = {isa = XCConfigurationList; buildConfigurations = (51C3577D6701088438056818, 900AA8F3D502C6658F95B1C7, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		CDCD1419794857F5DE435445 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = id.situs.fshare.share;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+			INFOPLIST_KEY_CFBundleDisplayName = fshare;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+			INFOPLIST_FILE = FshareShare/Info.plist;
+			CODE_SIGN_ENTITLEMENTS = FshareShare.entitlements;
+		}; name = Debug; };
+		7B42D0D223433CB4490D3510 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = id.situs.fshare.share;
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			SKIP_INSTALL = YES;
+			INFOPLIST_KEY_CFBundleDisplayName = fshare;
+			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+			INFOPLIST_FILE = FshareShare/Info.plist;
+			CODE_SIGN_ENTITLEMENTS = FshareShare.entitlements;
+		}; name = Release; };
+		54B679D3AA129AE79DC1ECA4 = {isa = XCConfigurationList; buildConfigurations = (CDCD1419794857F5DE435445, 7B42D0D223433CB4490D3510, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+	};
+	rootObject = 98FDFAF54C6D559C1D02CA4A;
+}
