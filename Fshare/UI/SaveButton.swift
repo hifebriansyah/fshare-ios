@@ -38,9 +38,9 @@ struct SaveButton<Look: View>: View {
 
 enum Download {
     /// Into a folder of its own in the temporary files, under its own name; whoever gets it removes the folder.
-    static func run(_ url: URL, name: String, onProgress: @escaping @MainActor (Double) -> Void) async throws -> URL {
+    static func run(_ request: URLRequest, name: String, onProgress: @escaping @MainActor (Double) -> Void) async throws -> URL {
         let watcher = Watcher(onProgress)
-        let (file, response) = try await URLSession.shared.download(for: URLRequest(url: url, timeoutInterval: 60), delegate: watcher)
+        let (file, response) = try await URLSession.shared.download(for: request, delegate: watcher)
         try Api.expect([200], response, Data())
         let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

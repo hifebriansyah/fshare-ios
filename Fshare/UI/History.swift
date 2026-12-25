@@ -21,7 +21,7 @@ struct History: View {
 
     var body: some View {
         let days = timeline(model.files ?? [], query: model.query)
-        let uploads = model.uploads.list
+        let uploads = model.uploads.list.filter { $0.isPrivate == model.api.isPrivate }
         framed(ScrollViewReader { page in
             GeometryReader { area in
                 ScrollView {
@@ -64,14 +64,14 @@ struct History: View {
         .alert("Remove this file?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { file in
             Button("Remove", role: .destructive) { model.remove(file) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text(verbatim: "\($0.name) is removed from fshare for everyone. This cannot be undone.") }
+        } message: { Text(verbatim: "\($0.name) is removed from fshare\(model.api.isPrivate ? "" : " for everyone"). This cannot be undone.") }
         .alert(model.message ?? "", isPresented: Binding { model.message != nil } set: { if !$0 { model.message = nil } }) { Button("OK") {} }
     }
 
     private func framed(_ history: some View) -> some View {
-        history
+        Group { if model.api.loggedOut { Login(model: model) } else { history } }
             .safeAreaInset(edge: .top, spacing: 0) { Header(model: model) { changing = true } }
-            .safeAreaInset(edge: .bottom, spacing: 0) { sendBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !model.api.loggedOut { sendBar } }
             .background { Color.sky.overlay { Image("doodles").resizable(resizingMode: .tile) }.ignoresSafeArea().accessibilityHidden(true) }
             .foregroundStyle(Color.ink)
             .tint(.brand)
@@ -83,10 +83,10 @@ struct History: View {
                 Text(verbatim: day.label).font(.footnote.weight(.semibold)).foregroundStyle(Color(hex: 0x506682)).padding(.horizontal, 14).padding(.vertical, 5)
                     .background(.white, in: .capsule).shadow(color: .black.opacity(0.08), radius: 1, y: 1).padding(.top, 10).accessibilityAddTraits(.isHeader)
                 ForEach(day.files) { file in
-                    Message(own: model.sent.contains(file.id)) {
+                    Message(own: isOwn(file)) {
                         IconButton(icon: "trash-2", label: "Remove \(file.name)", tint: Color(hex: 0x5A7192)) { removing = file }
                     } bubble: {
-                        FileBubble(api: model.api, file: file, own: model.sent.contains(file.id)) { model.viewed = file }
+                        FileBubble(api: model.api, file: file, own: isOwn(file)) { model.viewed = file }
                     }
                 }
             }
@@ -100,6 +100,8 @@ struct History: View {
             Color.clear.frame(height: 1).id(Self.end)
         }
     }
+
+    private func isOwn(_ file: SharedFile) -> Bool { model.api.isPrivate || model.sent.contains(file.id) }
 
     private var sendBar: some View {
         Menu {
@@ -133,7 +135,7 @@ struct History: View {
                 Icon(lost ? "server" : "logo", size: 30).foregroundStyle(Color.brand).frame(width: 62, height: 62).background(.white, in: .rect(cornerRadius: 20)).padding(.bottom, 10)
                 Text(verbatim: lost ? "Can't reach the server" : searching ? "No matching files" : "No files yet").font(.headline).foregroundStyle(Color(hex: 0x223D62))
                 Text(verbatim: lost ? "Nothing answers at \(address). The phone has to be on the same network, and fshare has to be switched on in Settings › Privacy & Security › Local Network."
-                    : searching ? "Try a different file name." : "Send a file to start your history.")
+                    : searching ? "Try a different file name." : model.api.isPrivate ? "Files you send here are only for you." : "Send a file to start your history.")
                     .foregroundStyle(Color(hex: 0x4C6588)).multilineTextAlignment(.center).frame(maxWidth: 330)
                 if lost { Button { changing = true } label: { Pill(text: "Change address") }.buttonStyle(.plain).padding(.top, 14) }
             }
@@ -147,6 +149,27 @@ private struct Header: View {
     let onAddress: () -> Void
 
     var body: some View {
+        VStack(spacing: 6) {
+            top
+            HStack(spacing: 4) {
+                space("Shared", isPrivate: false)
+                space("My files", isPrivate: true)
+                Spacer()
+                if model.api.isPrivate, !model.api.loggedOut { Button { model.logout() } label: { Pill(text: "Log out", back: .clear, ink: .muted) }.buttonStyle(.plain) }
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .frame(maxWidth: 844).frame(maxWidth: .infinity)
+        .background { Color.white.shadow(color: .black.opacity(0.1), radius: 3, y: 1).ignoresSafeArea() }
+    }
+
+    private func space(_ name: String, isPrivate: Bool) -> some View {
+        let chosen = model.api.isPrivate == isPrivate
+        return Button { model.show(isPrivate: isPrivate) } label: { Pill(text: name, back: chosen ? Color(hex: 0xE9F2FF) : .clear, ink: chosen ? Color(hex: 0x1558CF) : .muted) }
+            .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private var top: some View {
         HStack(spacing: 8) {
             Button(action: onAddress) {
                 HStack(spacing: 9) {
@@ -174,13 +197,11 @@ private struct Header: View {
             }
             .padding(.leading, 11).padding(.trailing, 4).frame(maxWidth: 200, minHeight: 40).background(Color.field, in: .capsule).overlay { Capsule().strokeBorder(Color(hex: 0xE7EDF5)) }
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .frame(maxWidth: 844).frame(maxWidth: .infinity)
-        .background { Color.white.shadow(color: .black.opacity(0.1), radius: 3, y: 1).ignoresSafeArea() }
     }
 
     private var status: String {
         let count = model.files?.count ?? 0
+        if model.api.loggedOut { return "\(serverName(model.api.base)) · logged out" }
         return model.online ? "\(serverName(model.api.base)) · \(count) \(count == 1 ? "file" : "files")" : model.failed ? "Reconnecting…" : "Connecting…"
     }
 }

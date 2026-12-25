@@ -6,12 +6,14 @@ import Observation
 final class Upload: Identifiable {
     let id: String
     let name: String
+    /// to the files of the account, not to the shared ones
+    let isPrivate: Bool
     var started = false
     /// 0 to 1
     var progress = 0.0
     var error: String?
 
-    init(id: String, name: String) { (self.id, self.name) = (id, name) }
+    init(id: String, name: String, isPrivate: Bool) { (self.id, self.name, self.isPrivate) = (id, name, isPrivate) }
 }
 
 /// The files on their way to the server, one at a time. iOS itself sends them (a background session), so they go on when the app is left or
@@ -23,7 +25,7 @@ final class Uploads {
 
     /// in the order they were chosen
     private(set) var list: [Upload] = []
-    @ObservationIgnored var onFinished: (SharedFile) -> Void = { _ in }
+    @ObservationIgnored var onFinished: (SharedFile, _ isPrivate: Bool) -> Void = { _, _ in }
 
     @ObservationIgnored private let watcher = Watcher()
     @ObservationIgnored private let session: URLSession
@@ -43,7 +45,7 @@ final class Uploads {
             for task in await session.allTasks.sorted(by: { $0.taskIdentifier < $1.taskIdentifier }) where task.state == .running || task.state == .suspended {
                 guard let (id, name) = Self.parts(task), tasks[id] == nil else { continue }
                 tasks[id] = task
-                list.append(Upload(id: id, name: name))
+                list.append(Upload(id: id, name: name, isPrivate: Self.isPrivate(task)))
             }
             // copies nobody waits for any more
             let known = Set(list.map(\.id))
@@ -68,17 +70,17 @@ final class Uploads {
         return (id, uploadName(file.lastPathComponent))
     }
 
-    func send(_ id: String, _ name: String) {
-        let task = session.uploadTask(with: Api(base: Server.address).upload(name), fromFile: Self.folder.appending(path: id))
+    func send(_ id: String, _ name: String, to api: Api) {
+        let task = session.uploadTask(with: api.upload(name), fromFile: Self.folder.appending(path: id))
         task.taskDescription = "\(id)/\(name)"
         tasks[id] = task
-        list.append(Upload(id: id, name: name))
+        list.append(Upload(id: id, name: name, isPrivate: api.isPrivate))
         task.resume()
     }
 
     /// Something that could not even be read.
-    func fail(_ name: String) {
-        let upload = Upload(id: UUID().uuidString, name: name)
+    func fail(_ name: String, isPrivate: Bool) {
+        let upload = Upload(id: UUID().uuidString, name: name, isPrivate: isPrivate)
         upload.error = "This file could not be read."
         list.append(upload)
     }
@@ -97,19 +99,21 @@ final class Uploads {
         return (String(text[..<slash]), String(text[text.index(after: slash)...]))
     }
 
+    private nonisolated static func isPrivate(_ task: URLSessionTask) -> Bool { task.originalRequest?.url?.path().hasPrefix("/me/") ?? false }
+
     fileprivate func progress(_ id: String, _ part: Double) {
         guard let upload = list.first(where: { $0.id == id }) else { return }
         upload.started = true
         upload.progress = part
     }
 
-    fileprivate func finish(_ id: String, _ result: Result<SharedFile, any Error>) {
+    fileprivate func finish(_ id: String, _ isPrivate: Bool, _ result: Result<SharedFile, any Error>) {
         tasks[id] = nil
         forget(id)
         switch result {
         case let .success(file):
-            Server.sent.insert(file.id)
-            onFinished(file)
+            if !isPrivate { Server.sent.insert(file.id) }
+            onFinished(file, isPrivate)
             list.removeAll { $0.id == id }
         case let .failure(error):
             guard let upload = list.first(where: { $0.id == id }) else { return } // cancelled
@@ -137,7 +141,8 @@ final class Uploads {
                 try Api.expect([201], task.response, answer)
                 return try JSONDecoder().decode(SharedFile.self, from: answer)
             }
-            Task { @MainActor in uploads?.finish(id, result) }
+            let isPrivate = Uploads.isPrivate(task)
+            Task { @MainActor in uploads?.finish(id, isPrivate, result) }
         }
     }
 }

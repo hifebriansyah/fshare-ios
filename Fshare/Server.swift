@@ -1,6 +1,7 @@
 import Foundation
+import Security
 
-/// What the app and its share extension both know: the server's address, and which files this phone sent.
+/// What the app and its share extension both know: the server's address, the account's session, and which files this phone sent.
 enum Server {
     static let standard = "http://mf-asus.local:3004"
 
@@ -9,7 +10,39 @@ enum Server {
 
     static var address: String {
         get { store.string(forKey: "server") ?? standard }
-        set { store.set(newValue, forKey: "server") }
+        set {
+            if newValue != address { token = nil } // another server must not get it
+            store.set(newValue, forKey: "server")
+        }
+    }
+
+    /// Whether the files of the account are shown, not the shared ones.
+    static var isPrivate: Bool {
+        get { store.bool(forKey: "private") }
+        set { store.set(newValue, forKey: "private") }
+    }
+
+    static var api: Api { Api(base: address, isPrivate: isPrivate, token: isPrivate ? token : nil) }
+
+    /// The session of the account, in the keychain that the app and its extension share.
+    static var token: String? {
+        get {
+            var found: CFTypeRef?
+            let query = item.merging([kSecReturnData: true]) { $1 }
+            guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
+            return String(decoding: data, as: UTF8.self)
+        }
+        set {
+            SecItemDelete(item as CFDictionary)
+            guard let newValue else { return }
+            // also while the phone is locked: uploads go on then
+            let new = item.merging([kSecValueData: Data(newValue.utf8), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 }
+            SecItemAdd(new as CFDictionary, nil)
+        }
+    }
+
+    private static var item: [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: "fshare", kSecAttrAccount: "session", kSecAttrAccessGroup: "group.id.situs.fshare", kSecUseDataProtectionKeychain: true]
     }
 
     /// The files this phone sent: they are on the right in the history.

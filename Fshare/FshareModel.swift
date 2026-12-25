@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor @Observable
 final class FshareModel {
     let uploads = Uploads.shared
-    private(set) var api = Api(base: Server.address)
+    private(set) var api = Server.api
     private(set) var sent = Server.sent
 
     /// newest first; nil until the server has answered once
@@ -21,10 +21,10 @@ final class FshareModel {
     var message: String?
 
     init() {
-        uploads.onFinished = { [weak self] file in
+        uploads.onFinished = { [weak self] file, isPrivate in
             guard let self else { return }
             sent = Server.sent
-            files = [file] + (files ?? []).filter { $0.id != file.id }
+            if isPrivate == api.isPrivate { files = [file] + (files ?? []).filter { $0.id != file.id } }
             Task { await self.refresh() }
         }
     }
@@ -39,6 +39,7 @@ final class FshareModel {
 
     private func refresh() async {
         let api = api
+        if api.loggedOut { return }
         let before = Server.sent
         do {
             let list = try await api.list()
@@ -46,12 +47,17 @@ final class FshareModel {
             if list != files { files = list }
             online = true
             failed = false
+            if api.isPrivate { return }
             // files that are gone are forgotten; an upload that finished meanwhile may not be in this list yet
             let gone = before.subtracting(list.map(\.id))
             if !gone.isEmpty { Server.sent.subtract(gone) }
             if sent != Server.sent { sent = Server.sent }
         } catch {
             if api != self.api || Task.isCancelled { return }
+            if (error as? Refused)?.loggedOut == true {
+                Server.token = nil
+                return restart()
+            }
             online = false
             failed = true
         }
@@ -60,8 +66,43 @@ final class FshareModel {
     func changeServer(_ address: String) {
         if address == Server.address { return }
         Server.address = address
-        api = Api(base: address)
+        restart()
+    }
+
+    func show(isPrivate: Bool) {
+        if isPrivate == Server.isPrivate { return }
+        Server.isPrivate = isPrivate
+        query = ""
+        restart()
+    }
+
+    /// Nil when it worked, else what went wrong.
+    func login(_ name: String, _ password: String) async -> String? {
+        do {
+            let token = try await Api(base: Server.address).login(name, password)
+            Server.token = token
+            if Server.token != token { return "This phone could not save the login." }
+            restart()
+            return nil
+        } catch {
+            return (error as? Refused)?.message ?? "Could not reach the server. Try again."
+        }
+    }
+
+    func logout() {
+        let old = api
+        Server.token = nil
+        restart()
+        Task {
+            do { try await old.logout() } catch { message = "Logged out on this phone. The server could not be told." }
+        }
+    }
+
+    /// Another server, account or space: everything on the screen is of the old one.
+    private func restart() {
+        api = Server.api
         files = nil
+        viewed = nil
         online = false
         failed = false
         Task { await refresh() }
@@ -69,19 +110,21 @@ final class FshareModel {
 
     func send(_ picked: [URL]) {
         query = ""
+        let api = api
         Task {
             for file in picked {
                 let taken = await Task.detached { try? Uploads.take(file) }.value
-                if let taken { uploads.send(taken.id, taken.name) } else { uploads.fail(file.lastPathComponent) }
+                if let taken { uploads.send(taken.id, taken.name, to: api) } else { uploads.fail(file.lastPathComponent, isPrivate: api.isPrivate) }
             }
         }
     }
 
     func send(_ photos: [PhotosPickerItem]) {
         query = ""
+        let api = api
         Task {
             for photo in photos {
-                if let taken = try? await photo.loadTransferable(type: TakenPhoto.self) { uploads.send(taken.id, taken.name) } else { uploads.fail("Photo") }
+                if let taken = try? await photo.loadTransferable(type: TakenPhoto.self) { uploads.send(taken.id, taken.name, to: api) } else { uploads.fail("Photo", isPrivate: api.isPrivate) }
             }
         }
     }

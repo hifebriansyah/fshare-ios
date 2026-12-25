@@ -60,4 +60,16 @@ struct FilesTests {
     @Test func theNameIsPartOfTheUploadsAddress() {
         #expect(Api(base: "http://h:1").upload("a b&c/é.txt").url?.absoluteString == "http://h:1/api/files?name=a%20b%26c%2F%C3%A9.txt")
     }
+
+    @Test func onlyPrivateRequestsCarryTheSession() {
+        let own = Api(base: "http://h:1", isPrivate: true, token: "ani.1")
+        #expect(own.upload("a").url?.absoluteString == "http://h:1/me/api/files?name=a")
+        #expect(own.file("x").value(forHTTPHeaderField: "Authorization") == "Bearer ani.1")
+        #expect(own.cookies.map(\.value) == ["ani.1"])
+        let shared = Api(base: "http://h:1", token: "ani.1")
+        #expect(shared.file("x").url?.absoluteString == "http://h:1/files/x")
+        #expect(shared.file("x").value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(shared.cookies.isEmpty)
+        #expect(Api(base: "http://h:1", isPrivate: true).loggedOut)
+    }
 }

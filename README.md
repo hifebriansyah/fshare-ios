@@ -5,6 +5,8 @@ share files between devices on the home network. Swift and SwiftUI, no WebView; 
 
 ## What it does
 
+- **Shared** and **My files**: the shared files need no login. My files are only for your account, which is made on the server (see the README of the
+  website). Files go to the one that is open, also from the share sheet, which says where.
 - The same history as the web page: the newest file at the bottom, grouped by day, this phone's own files on the right. Search by name. The list
   refreshes every 5 seconds while the app is open.
 - **Send**: choose files or photos in the app. Uploads go one at a time, show their progress, can be cancelled, and iOS goes on with them when the
@@ -20,8 +22,8 @@ share files between devices on the home network. Swift and SwiftUI, no WebView; 
 It starts with `mf-asus.local:3004`. Tap "fshare" at the top to change it. Without a port, 3004 is used. iOS asks once whether fshare may use the
 local network; without that it finds nothing (Settings › Privacy & Security › Local Network).
 
-There is no login and the connection is plain HTTP, like the web page: anyone on the network can read and remove the files. Use it on a trusted
-network only.
+The connection is plain HTTP, like the web page, and anyone on the network can read and remove the shared files. Use it on a trusted network only.
+The login is kept in the keychain, which the app shares with its share extension, and forgotten when the server address changes.
 
 ## Build
 
@@ -50,8 +52,8 @@ cd ../fshare-web && cargo build && HOME=/tmp/fshare-test ./target/debug/fshare
 | `Fshare/Api.swift` | The server's API |
 | `Fshare/Uploads.swift` | The queue, sent by iOS in the background |
 | `Fshare/FshareModel.swift` | The list and what is sent |
-| `Fshare/Server.swift` | The server's address, and which files this phone sent |
+| `Fshare/Server.swift` | The server's address, the login, and which files this phone sent |
 | `Fshare/Pictures.swift` | Small pictures and first frames of videos |
-| `Fshare/UI/` | The history, a file over the whole screen, the download button, colours |
+| `Fshare/UI/` | The history, the login, a file over the whole screen, the download button, colours |
 | `FshareShare/` | The share extension |
 | `tools/make_icons.py` | Writes `Assets.xcassets`: the icons ([Lucide](https://lucide.dev), ISC License), the logo, the wallpaper and the app icon (needs Pillow) |

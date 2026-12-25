@@ -26,6 +26,7 @@ private final class Sending {
     private(set) var done = false
     private(set) var error: String?
     let count: Int
+    let api = Server.api
 
     @ObservationIgnored private let items: [NSItemProvider]
     @ObservationIgnored private let close: () -> Void
@@ -38,15 +39,17 @@ private final class Sending {
         task = Task {
             do {
                 if items.isEmpty { throw Unreadable() }
+                if api.loggedOut { throw LoggedOut() }
                 while number < count { // after a failure it goes on with the one that failed
                     (name, part) = ("", 0)
                     let file = try await copy(items[number])
                     defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
                     name = uploadName(file.lastPathComponent)
                     let progress = Progress(self)
-                    let (answer, response) = try await URLSession.shared.upload(for: Api(base: Server.address).upload(name), fromFile: file, delegate: progress)
+                    let (answer, response) = try await URLSession.shared.upload(for: api.upload(name), fromFile: file, delegate: progress)
                     try Api.expect([201], response, answer)
-                    Server.sent.insert(try JSONDecoder().decode(SharedFile.self, from: answer).id)
+                    let sent = try JSONDecoder().decode(SharedFile.self, from: answer)
+                    if !api.isPrivate { Server.sent.insert(sent.id) }
                     number += 1
                 }
                 done = true
@@ -56,6 +59,7 @@ private final class Sending {
                 if Task.isCancelled { return }
                 self.error = switch error {
                 case let refused as Refused: refused.message
+                case is LoggedOut: "Open fshare and log in first, or choose Shared there."
                 case is Unreadable: "There is no file in what was shared."
                 default: "Upload failed. Is the phone on the same network as \(serverName(Server.address))?"
                 }
@@ -69,6 +73,7 @@ private final class Sending {
     }
 
     private struct Unreadable: Error {}
+    private struct LoggedOut: Error {}
 
     /// The shared thing as a file in a folder of its own. A link or a piece of text becomes a text file.
     private func copy(_ item: NSItemProvider) async throws -> URL {
@@ -124,6 +129,7 @@ private struct SendingView: View {
     var body: some View {
         VStack(spacing: 14) {
             Text(verbatim: sending.done ? "Sent" : sending.error != nil ? "Not sent" : sending.count > 1 ? "Sending \(sending.number + 1) of \(sending.count)" : "Sending").font(.headline)
+            Text(verbatim: "To \(sending.api.isPrivate ? "My files" : "Shared")").font(.subheadline).foregroundStyle(.secondary)
             if let error = sending.error {
                 Text(verbatim: error).foregroundStyle(.red).multilineTextAlignment(.center)
             } else {

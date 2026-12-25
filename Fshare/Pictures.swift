@@ -36,6 +36,8 @@ enum Pictures {
 
     /// The address has no extension, so AVFoundation is told what it is.
     static func video(_ api: Api, _ file: SharedFile) -> AVURLAsset {
-        AVURLAsset(url: api.preview(file.id), options: file.previewType.map { [AVURLAssetOverrideMIMETypeKey: $0] })
+        var options: [String: Any] = [AVURLAssetHTTPCookiesKey: api.cookies]
+        options[AVURLAssetOverrideMIMETypeKey] = file.previewType
+        return AVURLAsset(url: api.preview(file.id).url!, options: options)
     }
 }
