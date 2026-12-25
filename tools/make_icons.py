@@ -3,7 +3,7 @@
 
     python3 tools/make_icons.py [path to a lucide-react package]
 
-The icons come from lucide-react (default: ../guru/node_modules/lucide-react). The app icon needs Pillow (pip3 install pillow).
+The icons come from lucide-react (default: ../guru-web/node_modules/lucide-react). The app icon needs Pillow (pip3 install pillow).
 """
 import json
 import re
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LUCIDE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "guru/node_modules/lucide-react"
+LUCIDE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "guru-web/node_modules/lucide-react"
 OUT = ROOT / "Fshare/Assets.xcassets"
 ICONS = ["arrow-down", "download", "file-text", "image", "music", "paperclip", "play", "plus", "search", "server", "trash-2", "video", "x"]
 INFO = {"info": {"author": "xcode", "version": 1}}
@@ -43,8 +43,8 @@ for icon in ICONS:
                    "properties": {"preserves-vector-representation": True, "template-rendering-intent": "template"}})
     (folder / f"{icon}.svg").write_text(lucide(icon))
 
-# the web page's own drawings (../fshare/index.html): the wallpaper as a tile, the paper plane as the logo
-page = (ROOT.parent / "fshare/index.html").read_text()
+# the web page's own drawings (../fshare-web/index.html): the wallpaper as a tile, the paper plane as the logo
+page = (ROOT.parent / "fshare-web/index.html").read_text()
 symbols = dict(re.findall(r'<symbol id="(\w+)" viewBox="0 0 24 24">(.*?)</symbol>', page))
 star = re.search(r'<path id="star" (d="[^"]*")/>', page)[1]
 doodles = re.search(r'<pattern id="doodles".*?>(.*?)</pattern>', page, re.S)[1].replace("currentColor", "#cfdff3")

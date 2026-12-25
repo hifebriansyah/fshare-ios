@@ -11,7 +11,7 @@ struct Refused: LocalizedError {
     }
 }
 
-/// The fshare server (../fshare/src/main.rs). `base` is e.g. http://mf-asus.local:3004.
+/// The fshare server (../fshare-web/src/main.rs). `base` is e.g. http://mf-asus.local:3004.
 struct Api: Equatable, Sendable {
     let base: String
 

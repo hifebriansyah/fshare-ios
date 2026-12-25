@@ -4,7 +4,7 @@ This is the iOS app of fshare. **It also has a website and an Android version. W
 
 | Folder | What it is | Repo |
 |---|---|---|
-| `../fshare` | website (the fshare web page and server) | https://github.com/hifebriansyah/fshare |
+| `../fshare-web` | website (the fshare web page and server) | https://github.com/hifebriansyah/fshare-web |
 | `../fshare-android` | Android app (Kotlin, Jetpack Compose) | https://github.com/hifebriansyah/fshare-android |
 
 - Nothing is shared by code: each project has its own copy, so every change has to be made by hand in each one.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The colours of the web page (../fshare/index.html), which has one theme only: light.
+// The colours of the web page (../fshare-web/index.html), which has one theme only: light.
 extension Color {
     static let brand = Color(hex: 0x2364E8)
     static let ink = Color(hex: 0x172942)

@@ -1,6 +1,6 @@
 # fshare for iOS
 
-The native iPhone and iPad app of [fshare](https://github.com/hifebriansyah/fshare) (project `../fshare`; the Android app is `../fshare-android`):
+The native iPhone and iPad app of [fshare](https://github.com/hifebriansyah/fshare-web) (project `../fshare-web`; the Android app is `../fshare-android`):
 share files between devices on the home network. Swift and SwiftUI, no WebView; iOS 17 and later. The server needs no change for it.
 
 ## What it does
@@ -39,7 +39,7 @@ To try it without touching the real files, run the server on this computer with 
 `127.0.0.1`:
 
 ```bash
-cd ../fshare && cargo build && HOME=/tmp/fshare-test ./target/debug/fshare
+cd ../fshare-web && cargo build && HOME=/tmp/fshare-test ./target/debug/fshare
 ```
 
 ## Files
