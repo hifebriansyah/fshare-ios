@@ -40,8 +40,12 @@ struct Api: Equatable, Sendable {
     var isPrivate = false
     var token: String?
 
-    /// the files of the account are asked for, but nobody is logged in
-    var loggedOut: Bool { isPrivate && token == nil }
+    /// From outside also the shared files need a login.
+    var needsLogin: Bool { isPrivate || Self.isOutside(base) }
+    static func isOutside(_ base: String) -> Bool { base.hasPrefix("https://") }
+
+    /// what is asked for needs a login, but nobody is logged in
+    var loggedOut: Bool { needsLogin && token == nil }
 
     func preview(_ id: String) -> URLRequest { request(space + "/preview/\(id)", timeout: 60) }
     func file(_ id: String) -> URLRequest { request(space + "/files/\(id)", timeout: 60) }
@@ -51,7 +55,7 @@ struct Api: Equatable, Sendable {
     private func request(_ path: String, _ method: String = "GET", timeout: TimeInterval) -> URLRequest {
         var request = URLRequest(url: URL(string: base + path)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         request.httpMethod = method
-        if isPrivate, let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        if needsLogin, let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         return request
     }
 
@@ -70,13 +74,13 @@ struct Api: Equatable, Sendable {
 
     /// The same for a video player, which takes cookies but no headers.
     var cookies: [HTTPCookie] {
-        guard isPrivate, let token, let host = URL(string: base)?.host() else { return [] }
-        return HTTPCookie(properties: [.name: "fshare", .value: token, .domain: host, .path: "/me"]).map { [$0] } ?? []
+        guard needsLogin, let token, let host = URL(string: base)?.host() else { return [] }
+        return HTTPCookie(properties: [.name: "fshare", .value: token, .domain: host, .path: isPrivate ? "/me" : "/"]).map { [$0] } ?? []
     }
 
-    /// Gives the token of a new session.
-    func login(_ name: String, _ password: String) async throws -> String {
-        let request = try request("/api/login", "POST", timeout: 15, json: ["name": name, "password": password])
+    /// Changes the code of a login (see `SignIn`) for the token of a new session.
+    func token(_ code: String, _ verifier: String) async throws -> String {
+        let request = try request("/api/token", "POST", timeout: 15, json: ["code": code, "verifier": verifier])
         return try JSONDecoder().decode([String: String].self, from: try await get(request))["token"] ?? { throw URLError(.badServerResponse) }()
     }
 
@@ -169,6 +173,55 @@ struct Api: Equatable, Sendable {
         return request
     }
 
+    /// Cloudflare takes at most 100 MB in one request, so through the tunnel a bigger file goes in parts.
+    static let part = 50 << 20
+
+    func needsParts(_ size: Int) -> Bool { Self.isOutside(base) && size > Self.part }
+
+    /// One part of a big file: `id` is 32 hex digits, `at` the bytes before it. What is in `more` is only for the app itself.
+    func part(_ id: String, at: Int, more: [String: String] = [:]) -> URLRequest {
+        let more = more.sorted { $0.key < $1.key }.map { "&\($0.key)=" + Self.encoded($0.value) }.joined()
+        var request = request(space + "/api/parts/\(id)?at=\(at)" + more, "POST", timeout: 60)
+        request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        return request
+    }
+
+    /// Copies the part that starts at `at` to a file of its own.
+    static func cut(_ file: URL, at: Int, to: URL) throws {
+        let from = try FileHandle(forReadingFrom: file)
+        defer { try? from.close() }
+        try Data().write(to: to)
+        let out = try FileHandle(forWritingTo: to)
+        defer { try? out.close() }
+        try from.seek(toOffset: UInt64(at))
+        var left = part
+        while left > 0, let some = try from.read(upToCount: min(left, 1 << 20)), !some.isEmpty {
+            try out.write(contentsOf: some)
+            left -= some.count
+        }
+    }
+
+    /// Sends a file while the app is open, in parts when it has to. `onProgress` gets 0 to 1.
+    func send(_ file: URL, _ name: String, to: [String: String] = [:], over session: URLSession, onProgress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> SharedFile {
+        let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard needsParts(size) else {
+            let (answer, response) = try await session.upload(for: upload(name, to: to), fromFile: file, delegate: UploadProgress { sent in onProgress(size > 0 ? Double(sent) / Double(size) : 0) })
+            try Self.expect([201], response, answer)
+            return try JSONDecoder().decode(SharedFile.self, from: answer)
+        }
+        let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        let piece = URL.temporaryDirectory.appending(path: "part-" + id)
+        defer { try? FileManager.default.removeItem(at: piece) }
+        for at in stride(from: 0, to: size, by: Self.part) {
+            try Self.cut(file, at: at, to: piece)
+            let (answer, response) = try await session.upload(for: part(id, at: at), fromFile: piece, delegate: UploadProgress { sent in onProgress((Double(at) + Double(sent)) / Double(size)) })
+            try Self.expect([204], response, answer)
+        }
+        let (answer, response) = try await session.upload(for: upload(name, to: to.merging(["parts": id, "size": "\(size)"]) { $1 }), from: Data())
+        try Self.expect([201], response, answer)
+        return try JSONDecoder().decode(SharedFile.self, from: answer)
+    }
+
     private func get(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await URLSession.shared.data(for: request)
         try Self.expect([200, 206], response, data)
@@ -179,4 +232,11 @@ struct Api: Equatable, Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if !codes.contains(status) { throw Refused(status, data) }
     }
+}
+
+private final class UploadProgress: NSObject, URLSessionTaskDelegate {
+    private let report: @Sendable (Int64) -> Void
+    init(_ report: @escaping @Sendable (Int64) -> Void) { self.report = report }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent sent: Int64, totalBytesExpectedToSend all: Int64) { report(sent) }
 }

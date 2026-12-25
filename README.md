@@ -1,12 +1,11 @@
 # fshare for iOS
 
 The native iPhone and iPad app of [fshare](https://github.com/hifebriansyah/fshare-web) (project `../fshare-web`; the Android app is `../fshare-android`):
-share files between devices on the home network. Swift and SwiftUI, no WebView; iOS 17 and later.
+share files between devices, at home and from anywhere. Swift and SwiftUI, no WebView; iOS 17 and later.
 
 ## What it does
 
-- **Shared** and **My files**: the shared files need no login. My files are only for your account, which is made on the server (see the README of the
-  website). Files go to the one that is open, also from the share sheet, which says where.
+- **Shared** and **My files**: the shared files need no login at home. My files are only for your account. Files go to the one that is open, also from the share sheet, which says where.
 - The same history as the web page: the newest file at the bottom, grouped by day, this phone's own files on the right. Search by name, in all folders. The list
   refreshes every 5 seconds while the app is open.
 - **Send**: choose files or photos in the app. Uploads go one at a time, show their progress, can be cancelled, and iOS goes on with them when the
@@ -27,13 +26,24 @@ share files between devices on the home network. Swift and SwiftUI, no WebView; 
   nothing is ever deleted, not on the phone and not on the server. iOS lets it work while the app is open and now and then on its own, so keep the
   app open the first time. Voice Memos are closed to other apps: share those to fshare.
 
+## Local and Tunnel
+
+The switch at the top chooses how the app reaches the server. Both show the same files, and one login is good for both.
+
+- **Local**: the address on the home network. Faster, and the shared files need no login.
+- **Tunnel**: `https://fshare.situs.id`, from anywhere. Everything needs a login. Files over 50 MB go in parts, because Cloudflare takes at most 100 MB
+  in one request.
+
+The login opens the browser: Google, then "Continue", and back to the app. There are no passwords. It needs internet, also at home. Accounts are
+made on the server (see the README of the website).
+
 ## Server address
 
-It starts with `mf-asus.local:3004`. Tap "fshare" at the top to change it. Without a port, 3004 is used. iOS asks once whether fshare may use the
+This is the address for Local. It starts with `mf-asus.local:3004`. Tap "fshare" at the top to change it. Without a port, 3004 is used. iOS asks once whether fshare may use the
 local network; without that it finds nothing (Settings › Privacy & Security › Local Network).
 
-The connection is plain HTTP, like the web page, and anyone on the network can read and remove the shared files. Use it on a trusted network only.
-The login is kept in the keychain, which the app shares with its share extension, and forgotten when the server address changes.
+The connection at home is plain HTTP, like the web page, and anyone on the network can read and remove the shared files. Use it on a trusted network only.
+The login is kept in the keychain, which the app shares with its share extension, and forgotten when this address changes.
 
 ## Build
 
@@ -63,6 +73,7 @@ cd ../fshare-web && cargo build && HOME=/tmp/fshare-test ./target/debug/fshare
 | `Fshare/Uploads.swift` | The queue, sent by iOS in the background |
 | `Fshare/Sync.swift` | Photo sync |
 | `Fshare/FshareModel.swift` | The list and what is sent |
+| `Fshare/SignIn.swift` | The login through the browser |
 | `Fshare/Server.swift` | The server's address, the login, and which files this phone sent |
 | `Fshare/Pictures.swift` | Small pictures and first frames of videos |
 | `Fshare/UI/` | The history, the folders and the trash, the login, a file over the whole screen, the download button, colours |

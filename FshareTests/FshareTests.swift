@@ -91,6 +91,32 @@ struct FilesTests {
         #expect(shared.cookies.isEmpty)
         #expect(Api(base: "http://h:1", isPrivate: true).loggedOut)
     }
+
+    @Test func throughTheTunnelEverythingNeedsALogin() {
+        let shared = Api(base: Server.tunnelAddress, token: "ani.1")
+        #expect(shared.file("x").value(forHTTPHeaderField: "Authorization") == "Bearer ani.1")
+        #expect(shared.cookies.map(\.path) == ["/"])
+        #expect(Api(base: Server.tunnelAddress).loggedOut)
+        #expect(shared.needsParts(Api.part + 1) && !shared.needsParts(Api.part) && !Api(base: Server.standard).needsParts(1 << 40))
+    }
+
+    @Test func aLoginHasASecretOfItsOwn() {
+        #expect(SignIn.challenge("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        let one = SignIn()
+        #expect(one.verifier.wholeMatch(of: /[0-9a-f]{64}/) != nil && one.verifier != SignIn().verifier)
+        #expect(one.code(in: URL(string: "fshare://signin?code=c&state=\(one.state)")!) == "c")
+        #expect(one.code(in: URL(string: "fshare://signin?code=c&state=other")!) == nil)
+    }
+
+    @Test func aBigFileIsCutInParts() throws {
+        let (file, piece) = (URL.temporaryDirectory.appending(path: UUID().uuidString), URL.temporaryDirectory.appending(path: UUID().uuidString))
+        try (Data(count: Api.part) + Data("end".utf8)).write(to: file)
+        defer { for file in [file, piece] { try? FileManager.default.removeItem(at: file) } }
+        try Api.cut(file, at: 0, to: piece)
+        #expect(try piece.resourceValues(forKeys: [.fileSizeKey]).fileSize == Api.part)
+        try Api.cut(file, at: Api.part, to: piece)
+        #expect(try Data(contentsOf: piece) == Data("end".utf8))
+    }
 }
 
 /// Photo sync takes only what a camera made.

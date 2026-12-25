@@ -4,10 +4,19 @@ import Security
 /// What the app and its share extension both know: the server's address, the account's session, and which files this phone sent.
 enum Server {
     static let standard = "http://mf-asus.local:3004"
+    /// The same server from anywhere, through a Cloudflare Tunnel. Everything there needs a login, also the shared files.
+    static let tunnelAddress = "https://fshare.situs.id"
 
     // UserDefaults may be used from every thread; only its type does not say so
     private nonisolated(unsafe) static let store = UserDefaults(suiteName: "group.id.situs.fshare") ?? .standard
 
+    /// Whether the server is reached through the internet, not on the home network.
+    static var tunnel: Bool {
+        get { store.bool(forKey: "tunnel") }
+        set { store.set(newValue, forKey: "tunnel") }
+    }
+
+    /// The address at home.
     static var address: String {
         get { store.string(forKey: "server") ?? standard }
         set {
@@ -22,7 +31,12 @@ enum Server {
         set { store.set(newValue, forKey: "private") }
     }
 
-    static var api: Api { Api(base: address, isPrivate: isPrivate, token: isPrivate ? token : nil) }
+    static var api: Api { api(isPrivate: isPrivate) }
+
+    static func api(isPrivate: Bool) -> Api {
+        let base = tunnel ? tunnelAddress : address
+        return Api(base: base, isPrivate: isPrivate, token: isPrivate || Api.isOutside(base) ? token : nil)
+    }
 
     /// The session of the account, in the keychain that the app and its extension share.
     static var token: String? {

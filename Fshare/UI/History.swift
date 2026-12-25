@@ -187,10 +187,10 @@ struct History: View {
             VStack(spacing: 4) {
                 Icon(lost ? "server" : "logo", size: 30).foregroundStyle(Color.brand).frame(width: 62, height: 62).background(.white, in: .rect(cornerRadius: 20)).padding(.bottom, 10)
                 Text(verbatim: lost ? "Can't reach the server" : searching ? "No matching files" : trash ? "The trash is empty" : model.place.person != nil ? "No photos" : folder ? "No files in this folder" : "No files yet").font(.headline).foregroundStyle(Color(hex: 0x223D62))
-                Text(verbatim: lost ? "Nothing answers at \(address). The phone has to be on the same network, and fshare has to be switched on in Settings › Privacy & Security › Local Network."
+                Text(verbatim: lost && model.tunnel ? "Nothing answers at fshare.situs.id. The phone and the server both need internet." : lost ? "Nothing answers at \(address). The phone has to be on the same network, and fshare has to be switched on in Settings › Privacy & Security › Local Network."
                     : searching ? "Try a different file name." : trash ? "What you remove stays here for 30 days." : model.place.person != nil ? "The photos of this person are gone." : folder ? "Files you send now go in here." : model.api.isPrivate ? "Files you send here are only for you." : "Send a file to start your history.")
                     .foregroundStyle(Color(hex: 0x4C6588)).multilineTextAlignment(.center).frame(maxWidth: 330)
-                if lost { Button { changing = true } label: { Pill(text: "Change address") }.buttonStyle(.plain).padding(.top, 14) }
+                if lost, !model.tunnel { Button { changing = true } label: { Pill(text: "Change address") }.buttonStyle(.plain).padding(.top, 14) }
             }
             .padding(24)
         }
@@ -209,13 +209,30 @@ private struct Header: View {
                 space("Shared", isPrivate: false)
                 space("My files", isPrivate: true)
                 Spacer()
-                if model.api.isPrivate, !model.api.loggedOut { Button { model.logout() } label: { Pill(text: "Log out", back: .clear, ink: .muted) }.buttonStyle(.plain) }
+                if model.api.needsLogin, !model.api.loggedOut {
+                    Button { model.logout() } label: { Icon("log-out", size: 20).foregroundStyle(Color.muted).frame(width: 40, height: 44).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Log out")
+                }
+                HStack(spacing: 0) {
+                    route("Local", tunnel: false)
+                    route("Tunnel", tunnel: true)
+                }
+                .padding(3).background(Color.field, in: .capsule)
             }
             if !model.api.loggedOut { Places(model: model, onAct: onAct).padding(.horizontal, -12) }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .frame(maxWidth: 844).frame(maxWidth: .infinity)
         .background { Color.white.shadow(color: .black.opacity(0.1), radius: 3, y: 1).ignoresSafeArea() }
+    }
+
+    /// One half of the switch between the home network and the internet.
+    private func route(_ name: String, tunnel: Bool) -> some View {
+        let chosen = model.tunnel == tunnel
+        return Button { model.use(tunnel: tunnel) } label: {
+            Text(verbatim: name).font(.footnote.weight(.semibold)).lineLimit(1).fixedSize().foregroundStyle(chosen ? Color(hex: 0x1558CF) : .muted)
+                .padding(.horizontal, 10).frame(minHeight: 38).background(chosen ? .white : .clear, in: .capsule).contentShape(.capsule)
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
     }
 
     private func space(_ name: String, isPrivate: Bool) -> some View {
@@ -256,8 +273,8 @@ private struct Header: View {
 
     private var status: String {
         let count = model.files?.count ?? 0
-        if model.api.loggedOut { return "\(serverName(model.api.base)) · logged out" }
-        return model.online ? "\(serverName(model.api.base)) · \(count) \(count == 1 ? "file" : "files")" : model.failed ? "Reconnecting…" : "Connecting…"
+        if model.api.loggedOut { return "\(serverName(model.address)) · logged out" }
+        return model.online ? "\(serverName(model.address)) · \(count) \(count == 1 ? "file" : "files")" : model.failed ? "Reconnecting…" : "Connecting…"
     }
 }
 
@@ -360,7 +377,7 @@ private struct AddressSheet: View {
 
     init(model: FshareModel) {
         self.model = model
-        _text = State(initialValue: model.api.base.hasPrefix("http://") ? String(model.api.base.dropFirst(7)) : model.api.base)
+        _text = State(initialValue: model.address.hasPrefix("http://") ? String(model.address.dropFirst(7)) : model.address)
     }
 
     var body: some View {
@@ -372,7 +389,7 @@ private struct AddressSheet: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if wrong { Text(verbatim: "This is not an address. Example: mf-asus.local:3004").foregroundStyle(Color.danger) }
-                        Text(verbatim: "The computer that runs fshare, on your own network. If its name does not work on this phone, use its IP address.")
+                        Text(verbatim: "For Local: the computer that runs fshare, on your own network. If its name does not work on this phone, use its IP address.")
                     }
                 }
             }

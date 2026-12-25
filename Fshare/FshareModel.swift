@@ -80,6 +80,16 @@ final class FshareModel {
         restart()
     }
 
+    /// The address at home, and whether the tunnel is used instead.
+    private(set) var address = Server.address
+    private(set) var tunnel = Server.tunnel
+
+    func use(tunnel: Bool) {
+        if tunnel == Server.tunnel { return }
+        Server.tunnel = tunnel
+        restart()
+    }
+
     func show(isPrivate: Bool) {
         if isPrivate == Server.isPrivate { return }
         Server.isPrivate = isPrivate
@@ -87,9 +97,9 @@ final class FshareModel {
     }
 
     /// Nil when it worked, else what went wrong.
-    func login(_ name: String, _ password: String) async -> String? {
+    func login(_ code: String, _ verifier: String) async -> String? {
         do {
-            let token = try await Api(base: Server.address).login(name, password)
+            let token = try await Api(base: Server.tunnelAddress).token(code, verifier)
             Server.token = token
             if Server.token != token { return "This phone could not save the login." }
             restart()
@@ -112,6 +122,8 @@ final class FshareModel {
     /// Another server, account or space: everything on the screen is of the old one.
     private func restart() {
         api = Server.api
+        address = Server.address
+        tunnel = Server.tunnel
         viewed = nil
         online = false
         failed = false

@@ -54,9 +54,9 @@ final class Sync {
     @discardableResult
     func start() -> Task<Void, Never>? {
         on = Server.sync // a login that ended turned it off
-        guard on, let token = Server.token else { return nil }
+        guard on, Server.token != nil else { return nil }
         if let task { return task }
-        let api = Api(base: Server.address, isPrivate: true, token: token)
+        let api = Server.api(isPrivate: true)
         round += 1
         let mine = round
         let new = Task {
@@ -108,9 +108,9 @@ final class Sync {
 
     // MARK: What was sent before
 
-    /// One line for each photo that this phone has sent to this account.
+    /// One line for each photo that this phone has sent to this account, over either address.
     private nonisolated static func log(of api: Api) -> URL {
-        let account = SHA256.hash(data: Data("\(api.base) \(api.token?.prefix { $0 != "." } ?? "")".utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let account = SHA256.hash(data: Data("\(Server.address) \(api.token?.prefix { $0 != "." } ?? "")".utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         return URL.applicationSupportDirectory.appending(path: "synced-\(account)")
     }
 
@@ -170,9 +170,7 @@ final class Sync {
             let hash = try hash(of: file)
             if try await api.known([hash]).contains(hash) { continue }
             let to = ["path": "Photos/" + month(taken), "at": taken.formatted(.iso8601), "sha256": hash]
-            let (answer, response) = try await session.upload(for: api.upload(name, to: to), fromFile: file)
-            try Api.expect([201], response, answer)
-            await api.sendThumbnail(of: file, for: try JSONDecoder().decode(SharedFile.self, from: answer))
+            await api.sendThumbnail(of: file, for: try await api.send(file, name, to: to, over: session))
         }
         return line
     }
