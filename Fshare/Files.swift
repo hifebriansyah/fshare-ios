@@ -49,6 +49,13 @@ struct Listed: Decodable, Equatable, Sendable {
     var tag: String?
 }
 
+/// Somebody in the photos. `face` is the address of a picture of them.
+struct Person: Decodable, Identifiable, Equatable, Sendable {
+    let id, name: String
+    let count: Int
+    let face: String
+}
+
 /// A folder and the way to it from the top.
 struct FolderPath: Decodable, Identifiable, Sendable {
     let id, path: String

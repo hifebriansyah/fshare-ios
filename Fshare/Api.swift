@@ -17,10 +17,11 @@ struct Refused: LocalizedError {
     }
 }
 
-/// What is shown: a folder (nil: the top) or the trash.
+/// What is shown: a folder (nil: the top), the trash, or the photos of one person.
 struct Place: Equatable, Sendable {
     var folder: String?
     var trash = false
+    var person: String?
 }
 
 /// A JPEG of at most 640 points a side, turned the way the camera noted.
@@ -85,7 +86,7 @@ struct Api: Equatable, Sendable {
 
     /// What is in a place, or what has `search` in its name. Gives `known` back when nothing changed.
     func items(_ place: Place, search: String, known: Listed?) async throws -> Listed {
-        let which = place.trash ? "?trash=true" : !search.isEmpty ? "?search=" + Self.encoded(search) : place.folder.map { "?folder=" + $0 } ?? ""
+        let which = place.trash ? "?trash=true" : place.person != nil ? "?person=" + place.person! : !search.isEmpty ? "?search=" + Self.encoded(search) : place.folder.map { "?folder=" + $0 } ?? ""
         var request = request(space + "/api/items" + which, timeout: 9)
         if let tag = known?.tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -113,6 +114,25 @@ struct Api: Equatable, Sendable {
     func trash(_ id: String) async throws { try await send(request(space + "/api/files/\(id)", "DELETE", timeout: 15), [204, 404]) }
     func deleteForGood(_ id: String) async throws { try await send(request(space + "/api/trash/\(id)", "DELETE", timeout: 60), [204, 404]) }
     func emptyTrash() async throws { try await send(request(space + "/api/trash", "DELETE", timeout: 60), [204]) }
+
+    /// Who was found in the photos, those with a name first.
+    func people() async throws -> [Person] { try JSONDecoder().decode([Person].self, from: try await get(request(space + "/api/people", timeout: 15))) }
+
+    /// Gives the id of the person: another one when the name was taken, because then the two became one.
+    func namePerson(_ id: String, _ name: String) async throws -> String {
+        struct Named: Decodable { let id: String }
+        return try JSONDecoder().decode(Named.self, from: try await get(try request(space + "/api/people/\(id)", "PATCH", timeout: 15, json: ["name": name]))).id
+    }
+
+    func face(_ person: Person) async throws -> Data { try await get(request(space + person.face, timeout: 15)) }
+
+    /// What is said in a recording. The first time the server starts to write it down, and `done` is false until it has all of it.
+    struct Transcript: Decodable, Equatable, Sendable {
+        let text: String
+        let done: Bool
+    }
+
+    func transcript(_ id: String) async throws -> Transcript { try JSONDecoder().decode(Transcript.self, from: try await get(request(space + "/transcript/\(id)", timeout: 15))) }
 
     /// Which of these contents (their SHA-256) the server has already.
     func known(_ hashes: [String]) async throws -> Set<String> {

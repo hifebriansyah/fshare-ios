@@ -17,6 +17,9 @@ share files between devices on the home network. Swift and SwiftUI, no WebView; 
 - **Download** gets the file and opens iOS's own sheet, to save it to Files or Photos or hand it to another app. Keep the app open meanwhile.
 - **Folders**: make, rename and remove them, and move files into them. A folder itself cannot be moved.
 - **Trash**: what you remove can be put back for 30 days.
+- **Recordings**: what is said is shown as text under the player. The server writes it down the first time, which takes about four times as long as
+  the recording, and keeps it.
+- **People** in My files: the faces that the server found in the photos. Tap somebody to see their photos and to give them a name.
 - **Photo sync** copies every photo and video on the phone to My files, by month (`Photos/2026-12`): the old ones and each new one, the originals,
   with the edited version and the moving part of a Live Photo. Only on Wi-Fi. What the server has already is not sent again. It is a copy, one way:
   nothing is ever deleted, not on the phone and not on the server. iOS lets it work while the app is open and now and then on its own, so keep the

@@ -35,8 +35,52 @@ struct Viewer: View {
             switch file.kind {
             case .text: TextPreview(api: api, file: file)
             case .image, .pdf: DocumentPreview(api: api, file: file)
-            case .video, .audio: MediaPreview(api: api, file: file)
+            case .video: MediaPreview(api: api, file: file)
+            case .audio:
+                VStack(spacing: 0) {
+                    MediaPreview(api: api, file: file).frame(height: 180)
+                    TranscriptView(api: api, file: file)
+                }
             case .other: Note("There is no preview for this kind of file. Download it to open it on this phone.")
+            }
+        }
+    }
+}
+
+/// What is said in a recording. The server writes it down once and keeps it; until then the beginning is shown.
+private struct TranscriptView: View {
+    let api: Api
+    let file: SharedFile
+    @State private var text = ""
+    @State private var state = "Looking for the text…"
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: state).font(.footnote).foregroundStyle(Color.muted)
+                Text(verbatim: text).textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+        }
+        .background(.white)
+        .task {
+            while !Task.isCancelled {
+                do {
+                    let now = try await api.transcript(file.id)
+                    text = now.text
+                    state = !now.done ? "Writing down what is said. The first time this takes about four times as long as the recording."
+                        : now.text.isEmpty ? "Nobody says anything in this recording." : "What is said"
+                    if now.done { return }
+                    try await Task.sleep(for: .seconds(4))
+                } catch let error as Refused {
+                    state = error.message
+                    return
+                } catch {
+                    if Task.isCancelled { return }
+                    state = "Could not reach the server. Trying again…"
+                    try? await Task.sleep(for: .seconds(8))
+                }
             }
         }
     }

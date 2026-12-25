@@ -52,8 +52,8 @@ final class FshareModel {
         let api = api
         if api.loggedOut { return }
         let place = place
-        let search = place.trash ? "" : query.trimmingCharacters(in: .whitespaces)
-        func old() -> Bool { api != self.api || place != self.place || !place.trash && search != query.trimmingCharacters(in: .whitespaces) }
+        let search = place.trash || place.person != nil ? "" : query.trimmingCharacters(in: .whitespaces)
+        func old() -> Bool { api != self.api || place != self.place || !place.trash && place.person == nil && search != query.trimmingCharacters(in: .whitespaces) }
         do {
             let new = try await api.items(place, search: search, known: search == listedFor ? listed : nil)
             if old() { return }
@@ -64,7 +64,7 @@ final class FshareModel {
             if sent != Server.sent { sent = Server.sent }
         } catch {
             if old() || Task.isCancelled { return }
-            if (error as? Refused)?.status == 404, place.folder != nil { return go(Place()) } // somebody removed it
+            if (error as? Refused)?.status == 404, place.folder != nil || place.person != nil { return go(Place()) } // somebody removed it
             if (error as? Refused)?.loggedOut == true {
                 Server.token = nil
                 return restart()
@@ -175,6 +175,21 @@ final class FshareModel {
         do { return try await api.folders() } catch {
             message = (error as? Refused)?.message ?? "Could not reach the server. Try again."
             return nil
+        }
+    }
+
+    /// Nil when the server could not be asked.
+    func people() async -> [Person]? {
+        do { return try await api.people() } catch {
+            message = (error as? Refused)?.message ?? "Could not reach the server. Try again."
+            return nil
+        }
+    }
+
+    func namePerson(_ id: String, _ name: String) {
+        change {
+            let now = try await $0.namePerson(id, name)
+            if now != id, self.place.person == id { self.go(Place(person: now)) } // the name was taken, so the two became one
         }
     }
 

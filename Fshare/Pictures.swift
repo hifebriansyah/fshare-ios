@@ -21,6 +21,14 @@ enum Pictures {
         return picture
     }
 
+    static func face(_ api: Api, _ person: Person) async -> UIImage? {
+        if let known = thumbnails[person.face] { return known }
+        guard let data = try? await api.face(person), let picture = UIImage(data: data) else { return nil }
+        if thumbnails.count > 150 { thumbnails = [:] }
+        thumbnails[person.face] = picture
+        return picture
+    }
+
     static func poster(_ api: Api, _ file: SharedFile) async -> Poster {
         if let known = posters[file.id] { return known }
         let video = video(api, file)

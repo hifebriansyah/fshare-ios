@@ -10,6 +10,7 @@ struct History: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var acting: Acting?
     @State private var moving: Moving?
+    @State private var people: Everybody?
     @State private var name = ""
     /// whether the end is on the screen
     @State private var latest = true
@@ -23,7 +24,7 @@ struct History: View {
 
     var body: some View {
         let days = timeline(model.files ?? [], query: model.query)
-        let uploads = model.uploads.list.filter { $0.isPrivate == model.api.isPrivate && !model.place.trash && $0.folder == model.place.folder }
+        let uploads = model.uploads.list.filter { $0.isPrivate == model.api.isPrivate && !model.place.trash && model.place.person == nil && $0.folder == model.place.folder }
         framed(ScrollViewReader { page in
             GeometryReader { area in
                 ScrollView {
@@ -64,6 +65,7 @@ struct History: View {
         }
         .fullScreenCover(item: $model.viewed) { Viewer(api: model.api, file: $0).preferredColorScheme(.light) }
         .sheet(isPresented: $changing) { AddressSheet(model: model) }
+        .sheet(item: $people) { PeopleSheet(model: model, people: $0.people) }
         .sheet(item: $moving) { MoveSheet(model: model, moving: $0) }
         .alert(acting?.title ?? "", isPresented: Binding { acting != nil } set: { if !$0 { acting = nil } }, presenting: acting) { now in
             switch now {
@@ -73,9 +75,12 @@ struct History: View {
             case .newFolder:
                 TextField("Name", text: $name)
                 Button("Save") { if let new = typed { model.newFolder(new) } }
+            case let .namePerson(id, old):
+                TextField("Name", text: $name)
+                Button("Save") { if let new = typed, new != old { model.namePerson(id, new) } }
             case let .delete(item): Button("Delete", role: .destructive) { model.deleteForGood(item) }
             case .emptyTrash: Button("Empty", role: .destructive) { model.emptyTrash() }
-            case .move: EmptyView()
+            case .move, .people: EmptyView()
             }
             Button("Cancel", role: .cancel) {}
         } message: { now in
@@ -96,8 +101,12 @@ struct History: View {
     private func act(_ what: Acting) {
         switch what {
         case let .move(item): Task { if let folders = await model.folders() { moving = Moving(item: item, folders: folders) } }
+        case .people: Task { if let found = await model.people() { people = Everybody(people: found) } }
         case let .rename(item):
             name = item.name
+            acting = what
+        case let .namePerson(_, old):
+            name = old
             acting = what
         default:
             name = ""
@@ -113,7 +122,7 @@ struct History: View {
                     if model.api.isPrivate, !model.api.loggedOut, model.place == Place(), model.query.isEmpty { SyncBar(sync: model.sync) }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !model.api.loggedOut, !model.place.trash { sendBar } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !model.api.loggedOut, !model.place.trash, model.place.person == nil { sendBar } }
             .background { Color.sky.overlay { Image("doodles").resizable(resizingMode: .tile) }.ignoresSafeArea().accessibilityHidden(true) }
             .foregroundStyle(Color.ink)
             .tint(.brand)
@@ -177,9 +186,9 @@ struct History: View {
         if lost ? model.failed : !trash || model.listed?.folders.isEmpty != false { // else the first answer is still on its way
             VStack(spacing: 4) {
                 Icon(lost ? "server" : "logo", size: 30).foregroundStyle(Color.brand).frame(width: 62, height: 62).background(.white, in: .rect(cornerRadius: 20)).padding(.bottom, 10)
-                Text(verbatim: lost ? "Can't reach the server" : searching ? "No matching files" : trash ? "The trash is empty" : folder ? "No files in this folder" : "No files yet").font(.headline).foregroundStyle(Color(hex: 0x223D62))
+                Text(verbatim: lost ? "Can't reach the server" : searching ? "No matching files" : trash ? "The trash is empty" : model.place.person != nil ? "No photos" : folder ? "No files in this folder" : "No files yet").font(.headline).foregroundStyle(Color(hex: 0x223D62))
                 Text(verbatim: lost ? "Nothing answers at \(address). The phone has to be on the same network, and fshare has to be switched on in Settings › Privacy & Security › Local Network."
-                    : searching ? "Try a different file name." : trash ? "What you remove stays here for 30 days." : folder ? "Files you send now go in here." : model.api.isPrivate ? "Files you send here are only for you." : "Send a file to start your history.")
+                    : searching ? "Try a different file name." : trash ? "What you remove stays here for 30 days." : model.place.person != nil ? "The photos of this person are gone." : folder ? "Files you send now go in here." : model.api.isPrivate ? "Files you send here are only for you." : "Send a file to start your history.")
                     .foregroundStyle(Color(hex: 0x4C6588)).multilineTextAlignment(.center).frame(maxWidth: 330)
                 if lost { Button { changing = true } label: { Pill(text: "Change address") }.buttonStyle(.plain).padding(.top, 14) }
             }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What a dialog is open for.
 enum Acting {
-    case rename(SharedFile), move(SharedFile), delete(SharedFile), newFolder, emptyTrash
+    case rename(SharedFile), move(SharedFile), delete(SharedFile), newFolder, emptyTrash, people, namePerson(id: String, name: String)
 
     var title: String {
         switch self {
@@ -11,6 +11,8 @@ enum Acting {
         case .delete: "Delete for good?"
         case .newFolder: "New folder"
         case .emptyTrash: "Empty the trash?"
+        case .people: "People"
+        case .namePerson: "Who is this?"
         }
     }
 }
@@ -19,6 +21,11 @@ struct Moving: Identifiable {
     let item: SharedFile
     let folders: [FolderPath]
     var id: String { item.id }
+}
+
+struct Everybody: Identifiable {
+    let id = UUID()
+    let people: [Person]
 }
 
 /// What can be done with a file or a folder.
@@ -55,7 +62,16 @@ struct Places: View {
         let folders = (model.listed?.folders ?? []).filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
         ScrollView(.horizontal) {
             HStack(spacing: 4) {
-                if model.place.trash || !path.isEmpty {
+                if let person = model.place.person {
+                    quiet("All files") { model.go(Place()) }
+                    slash
+                    quiet("People") { onAct(.people) }
+                    if let here = path.first {
+                        slash
+                        Text(verbatim: here.name.isEmpty ? "Who is this?" : here.name).font(.subheadline.weight(.bold)).lineLimit(1).padding(.horizontal, 10)
+                        IconButton(icon: "pencil", label: "Say who this is", tint: .muted) { onAct(.namePerson(id: person, name: here.name)) }
+                    }
+                } else if model.place.trash || !path.isEmpty {
                     quiet("All files") { model.go(Place()) }
                     ForEach(path.dropLast()) { step in
                         slash
@@ -77,8 +93,9 @@ struct Places: View {
                 }
                 if model.place.trash {
                     if let listed = model.listed, !listed.files.isEmpty || !listed.folders.isEmpty { quiet("Empty trash", "trash-2") { onAct(.emptyTrash) } }
-                } else if query.isEmpty {
+                } else if query.isEmpty, model.place.person == nil {
                     quiet("New folder", "folder-plus") { onAct(.newFolder) }
+                    if model.place == Place(), model.api.isPrivate { quiet("People", "users") { onAct(.people) } }
                     if model.place == Place() { quiet("Trash", "trash-2") { model.go(Place(trash: true)) } }
                 }
             }
@@ -91,6 +108,59 @@ struct Places: View {
 
     private func quiet(_ name: String, _ icon: String? = nil, action: @escaping () -> Void) -> some View {
         Button(action: action) { Pill(text: name, icon: icon, back: .clear, ink: .muted) }.buttonStyle(.plain)
+    }
+}
+
+/// Everybody the server found in the photos, to choose whose photos to see.
+struct PeopleSheet: View {
+    let model: FshareModel
+    let people: [Person]
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if people.isEmpty {
+                    Text(verbatim: "Nobody yet. The server looks for faces in new photos, and shows who is in at least 3 of them.").foregroundStyle(Color.muted).multilineTextAlignment(.center).padding(30)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8, alignment: .top)], spacing: 14) {
+                    ForEach(people) { person in
+                        Button {
+                            dismiss()
+                            model.go(Place(person: person.id))
+                        } label: { PersonTile(api: model.api, person: person) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+            }
+            .navigationTitle("People")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+        .tint(.brand)
+        .preferredColorScheme(.light)
+        .presentationDetents([.medium, .large])
+    }
+}
+
+private struct PersonTile: View {
+    let api: Api
+    let person: Person
+    @State private var face: UIImage?
+
+    var body: some View {
+        VStack(spacing: 3) {
+            Color(hex: 0xE1EAF5)
+                .overlay { if let face { Image(uiImage: face).resizable().scaledToFill() } }
+                .frame(width: 72, height: 72).clipShape(.circle)
+            Text(verbatim: person.name.isEmpty ? "Who is this?" : person.name).font(.footnote.weight(.semibold)).lineLimit(1)
+            Text(verbatim: "\(person.count) \(person.count == 1 ? "photo" : "photos")").font(.caption).foregroundStyle(Color.muted)
+        }
+        .foregroundStyle(Color.ink)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .task { face = await Pictures.face(api, person) }
     }
 }
 
