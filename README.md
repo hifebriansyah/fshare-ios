@@ -20,8 +20,10 @@ share files between devices on the home network. Swift and SwiftUI, no WebView; 
 - **Recordings**: what is said is shown as text under the player. The server writes it down the first time, which takes about four times as long as
   the recording, and keeps it.
 - **People** in My files: the faces that the server found in the photos. Tap somebody to see their photos and to give them a name.
-- **Photo sync** copies every photo and video on the phone to My files, by month (`Photos/2026-12`): the old ones and each new one, the originals,
-  with the edited version and the moving part of a Live Photo. Only on Wi-Fi. What the server has already is not sent again. It is a copy, one way:
+- **Photo sync** copies photos and videos from the camera and screenshots to My files, by month (`Photos/2026-12`): the old ones and each new one, the originals,
+  with the edited version and the moving part of a Live Photo. Only on Wi-Fi. What the server has already is not sent again. iOS does not say which app a
+  picture came from, so fshare looks for the name of the camera in the file: pictures of WhatsApp, Instagram and screen recordings do not have it
+  and are left out. It is a copy, one way:
   nothing is ever deleted, not on the phone and not on the server. iOS lets it work while the app is open and now and then on its own, so keep the
   app open the first time. Voice Memos are closed to other apps: share those to fshare.
 

@@ -1,12 +1,14 @@
+import AVFoundation
 import BackgroundTasks
 import CryptoKit
 import Foundation
+import ImageIO
 import Network
 import Observation
 import Photos
 import UIKit
 
-/// Copies the photos and videos of this phone to My files, one way: it never deletes or changes anything, here or there.
+/// Copies the photos and videos of the camera, and screenshots, to My files, one way: it never deletes or changes anything, here or there.
 /// iOS only lets it work while the app is open, for a moment after it is left, and now and then on its own (mostly at night, on the charger).
 @MainActor @Observable
 final class Sync {
@@ -141,6 +143,7 @@ final class Sync {
     // MARK: Sending one
 
     /// Sends the original, the moving part of a Live Photo and the edited version. Gives the line for the log, nil when iOS cannot read it.
+    /// What did not come from the camera is not sent, but goes in the log too, so it is looked at only once.
     private nonisolated static func send(_ id: String, to api: Api, over session: URLSession) async throws -> String? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else { return nil }
         let line = key(asset)
@@ -150,12 +153,19 @@ final class Sync {
         let folder = URL.temporaryDirectory.appending(path: "sync-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        for (number, resource) in PHAssetResource.assetResources(for: asset).enumerated() {
+        func isOriginal(_ resource: PHAssetResource) -> Bool { resource.type == .photo || resource.type == .video }
+        let resources = PHAssetResource.assetResources(for: asset)
+        var own = asset.mediaSubtypes.contains(.photoScreenshot)
+        for (number, resource) in (resources.filter(isOriginal) + resources.filter { !isOriginal($0) }).enumerated() {
             guard let name = photoName(resource) else { continue }
             let file = folder.appending(path: "\(number)")
             do { try await PHAssetResourceManager.default().writeData(for: resource, toFile: file, options: options) } catch {
                 try Task.checkCancellation()
                 return nil
+            }
+            if !own {
+                guard isOriginal(resource), await isFromCamera(file, video: resource.type == .video) else { return line }
+                own = true
             }
             let hash = try hash(of: file)
             if try await api.known([hash]).contains(hash) { continue }
@@ -215,6 +225,19 @@ final class Sync {
         request.earliestBeginDate = .now.addingTimeInterval(3600)
         try? BGTaskScheduler.shared.submit(request)
     }
+}
+
+/// Whether a file says which camera made it. Other apps, such as WhatsApp, take that out.
+func isFromCamera(_ file: URL, video: Bool) async -> Bool {
+    if video {
+        let video = AVURLAsset(url: file, options: [AVURLAssetOverrideMIMETypeKey: "video/quicktime"]) // the file has no extension
+        let known = (try? await video.load(.metadata)) ?? []
+        return known.contains { $0.identifier == .quickTimeMetadataMake || $0.identifier == .quickTimeUserDataMake || $0.commonKey == .commonKeyMake }
+    }
+    guard let picture = CGImageSourceCreateWithURL(file as CFURL, nil),
+          let known = CGImageSourceCopyPropertiesAtIndex(picture, 0, nil) as? [CFString: Any],
+          let camera = known[kCGImagePropertyTIFFDictionary] as? [CFString: Any] else { return false }
+    return (camera[kCGImagePropertyTIFFMake] as? String)?.isEmpty == false
 }
 
 /// The folder of a photo, in the phone's own time: "2026-12".

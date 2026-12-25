@@ -220,7 +220,7 @@ struct SyncBar: View {
             Button("Turn on") { Task { refused = !(await sync.turnOn()) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(verbatim: "All photos and videos on this phone are copied to My files, the old ones and every new one. Only on Wi-Fi.\n\nNothing is ever deleted: not on this phone, and not on the server when you delete it here.\n\niOS cannot do this all the time: open fshare now and then, and keep it open the first time.")
+            Text(verbatim: "Photos and videos from the camera and screenshots are copied to My files, the old ones and every new one. Only on Wi-Fi.\n\nNothing is ever deleted: not on this phone, and not on the server when you delete it here.\n\niOS cannot do this all the time: open fshare now and then, and keep it open the first time.")
         }
     }
 
