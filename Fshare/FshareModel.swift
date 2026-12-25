@@ -8,13 +8,20 @@ final class FshareModel {
     let uploads = Uploads.shared
     private(set) var api = Server.api
     private(set) var sent = Server.sent
+    let sync = Sync.shared
 
-    /// newest first; nil until the server has answered once
-    private(set) var files: [SharedFile]?
+    private(set) var place = Place()
+    /// what is in the place, or what was searched; nil until the server has answered once
+    private(set) var listed: Listed?
+    var files: [SharedFile]? { listed?.files }
+    /// the search that `listed` is the answer to
+    @ObservationIgnored private var listedFor = ""
     private(set) var online = false
     /// the last try failed (at the start neither this nor `online` is true)
     private(set) var failed = false
-    var query = ""
+    /// Filters what is there at once; the server then looks in all folders.
+    var query = "" { didSet { if query != oldValue { search() } } }
+    @ObservationIgnored private var typing: Task<Void, Never>?
 
     /// the file that is open in the viewer
     var viewed: SharedFile?
@@ -24,13 +31,17 @@ final class FshareModel {
         uploads.onFinished = { [weak self] file, isPrivate in
             guard let self else { return }
             sent = Server.sent
-            if isPrivate == api.isPrivate { files = [file] + (files ?? []).filter { $0.id != file.id } }
+            if isPrivate == api.isPrivate, place == Place(folder: file.folder), let old = listed?.files {
+                listed?.files = [file] + old.filter { $0.id != file.id }
+                listed?.tag = nil
+            }
             Task { await self.refresh() }
         }
     }
 
     /// Asks for the list every five seconds, as long as it is not cancelled.
     func watch() async {
+        sync.start()
         while !Task.isCancelled {
             await refresh()
             try? await Task.sleep(for: .seconds(5))
@@ -40,20 +51,20 @@ final class FshareModel {
     private func refresh() async {
         let api = api
         if api.loggedOut { return }
-        let before = Server.sent
+        let place = place
+        let search = place.trash ? "" : query.trimmingCharacters(in: .whitespaces)
+        func old() -> Bool { api != self.api || place != self.place || !place.trash && search != query.trimmingCharacters(in: .whitespaces) }
         do {
-            let list = try await api.list()
-            if api != self.api { return }
-            if list != files { files = list }
+            let new = try await api.items(place, search: search, known: search == listedFor ? listed : nil)
+            if old() { return }
+            if new != listed { listed = new }
+            listedFor = search
             online = true
             failed = false
-            if api.isPrivate { return }
-            // files that are gone are forgotten; an upload that finished meanwhile may not be in this list yet
-            let gone = before.subtracting(list.map(\.id))
-            if !gone.isEmpty { Server.sent.subtract(gone) }
             if sent != Server.sent { sent = Server.sent }
         } catch {
-            if api != self.api || Task.isCancelled { return }
+            if old() || Task.isCancelled { return }
+            if (error as? Refused)?.status == 404, place.folder != nil { return go(Place()) } // somebody removed it
             if (error as? Refused)?.loggedOut == true {
                 Server.token = nil
                 return restart()
@@ -72,7 +83,6 @@ final class FshareModel {
     func show(isPrivate: Bool) {
         if isPrivate == Server.isPrivate { return }
         Server.isPrivate = isPrivate
-        query = ""
         restart()
     }
 
@@ -91,6 +101,7 @@ final class FshareModel {
 
     func logout() {
         let old = api
+        sync.turnOff()
         Server.token = nil
         restart()
         Task {
@@ -101,43 +112,77 @@ final class FshareModel {
     /// Another server, account or space: everything on the screen is of the old one.
     private func restart() {
         api = Server.api
-        files = nil
         viewed = nil
         online = false
         failed = false
+        go(Place())
+    }
+
+    func go(_ to: Place) {
+        place = to
+        listed = nil
+        typing?.cancel()
+        query = ""
         Task { await refresh() }
+    }
+
+    private func search() {
+        typing?.cancel()
+        typing = Task {
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            await refresh()
+        }
     }
 
     func send(_ picked: [URL]) {
         query = ""
-        let api = api
+        let (api, folder) = (api, place.folder)
         Task {
             for file in picked {
                 let taken = await Task.detached { try? Uploads.take(file) }.value
-                if let taken { uploads.send(taken.id, taken.name, to: api) } else { uploads.fail(file.lastPathComponent, isPrivate: api.isPrivate) }
+                if let taken { uploads.send(taken.id, taken.name, to: api, folder) } else { uploads.fail(file.lastPathComponent, isPrivate: api.isPrivate, folder) }
             }
         }
     }
 
     func send(_ photos: [PhotosPickerItem]) {
         query = ""
-        let api = api
+        let (api, folder) = (api, place.folder)
         Task {
             for photo in photos {
-                if let taken = try? await photo.loadTransferable(type: TakenPhoto.self) { uploads.send(taken.id, taken.name, to: api) } else { uploads.fail("Photo", isPrivate: api.isPrivate) }
+                if let taken = try? await photo.loadTransferable(type: TakenPhoto.self) { uploads.send(taken.id, taken.name, to: api, folder) } else { uploads.fail("Photo", isPrivate: api.isPrivate, folder) }
             }
         }
     }
 
-    func remove(_ file: SharedFile) {
+    func newFolder(_ name: String) { change { [folder = place.folder] in try await $0.newFolder(name, in: folder) } }
+    func rename(_ item: SharedFile, _ name: String) { change { try await $0.rename(item.id, name) } }
+    func move(_ item: SharedFile, to folder: String?) { change { try await $0.move(item.id, to: folder) } }
+    func putBack(_ item: SharedFile) { change { try await $0.putBack(item.id) } }
+    func deleteForGood(_ item: SharedFile) { change { try await $0.deleteForGood(item.id) } }
+    func emptyTrash() { change { try await $0.emptyTrash() } }
+
+    func trash(_ item: SharedFile) {
+        let around = Place(folder: listed?.path.dropLast().last?.id)
+        change {
+            try await $0.trash(item.id)
+            if item.id == self.place.folder { self.go(around) }
+        }
+    }
+
+    /// Nil when the server could not be asked.
+    func folders() async -> [FolderPath]? {
+        do { return try await api.folders() } catch {
+            message = (error as? Refused)?.message ?? "Could not reach the server. Try again."
+            return nil
+        }
+    }
+
+    private func change(_ what: @escaping @MainActor (Api) async throws -> Void) {
+        let api = api
         Task {
-            do {
-                try await api.remove(file.id)
-                files?.removeAll { $0.id == file.id }
-                await refresh()
-            } catch {
-                message = "Could not remove \(file.name)"
-            }
+            do { try await what(api) } catch { message = (error as? Refused)?.message ?? "Could not reach the server. Try again." }
+            await refresh()
         }
     }
 }

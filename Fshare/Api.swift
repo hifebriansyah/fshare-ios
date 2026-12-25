@@ -1,17 +1,36 @@
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// What the server said about a request it refused.
 struct Refused: LocalizedError {
     let message: String
     /// nobody is logged in, or the session has ended
-    let loggedOut: Bool
+    var loggedOut: Bool { status == 401 }
+    let status: Int
     var errorDescription: String? { message }
 
     init(_ status: Int, _ body: Data) {
-        loggedOut = status == 401
+        self.status = status
         let text = String(decoding: body.prefix(400), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         message = text.isEmpty || text.count > 200 ? "The server answered \(status)" : text
     }
+}
+
+/// What is shown: a folder (nil: the top) or the trash.
+struct Place: Equatable, Sendable {
+    var folder: String?
+    var trash = false
+}
+
+/// A JPEG of at most 640 points a side, turned the way the camera noted.
+func smallPicture(_ file: URL) -> Data? {
+    let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 640] as CFDictionary
+    guard let source = CGImageSourceCreateWithURL(file as CFURL, nil), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+    let data = NSMutableData()
+    guard let target = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+    CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+    return CGImageDestinationFinalize(target) ? data as Data : nil
 }
 
 /// The fshare server (../fshare-web/src/main.rs). `base` is e.g. http://mf-asus.local:3004. A private one is about the files of the account.
@@ -35,6 +54,19 @@ struct Api: Equatable, Sendable {
         return request
     }
 
+    private func request(_ path: String, _ method: String, timeout: TimeInterval, json: some Encodable) throws -> URLRequest {
+        var request = request(path, method, timeout: timeout)
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(json)
+        return request
+    }
+
+    /// Sends it, and only looks whether the answer is one of `codes`.
+    private func send(_ request: URLRequest, _ codes: Set<Int>) async throws {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.expect(codes, response, data)
+    }
+
     /// The same for a video player, which takes cookies but no headers.
     var cookies: [HTTPCookie] {
         guard isPrivate, let token, let host = URL(string: base)?.host() else { return [] }
@@ -43,25 +75,57 @@ struct Api: Equatable, Sendable {
 
     /// Gives the token of a new session.
     func login(_ name: String, _ password: String) async throws -> String {
-        var request = request("/api/login", "POST", timeout: 15)
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONEncoder().encode(["name": name, "password": password])
+        let request = try request("/api/login", "POST", timeout: 15, json: ["name": name, "password": password])
         return try JSONDecoder().decode([String: String].self, from: try await get(request))["token"] ?? { throw URLError(.badServerResponse) }()
     }
 
     func logout() async throws {
-        let (data, response) = try await URLSession.shared.data(for: request("/api/logout", "POST", timeout: 15))
-        try Self.expect([204], response, data)
+        try await send(request("/api/logout", "POST", timeout: 15), [204])
     }
 
-    func list() async throws -> [SharedFile] {
-        try JSONDecoder().decode([SharedFile].self, from: try await get(request(space + "/api/files", timeout: 4.5)))
+    /// What is in a place, or what has `search` in its name. Gives `known` back when nothing changed.
+    func items(_ place: Place, search: String, known: Listed?) async throws -> Listed {
+        let which = place.trash ? "?trash=true" : !search.isEmpty ? "?search=" + Self.encoded(search) : place.folder.map { "?folder=" + $0 } ?? ""
+        var request = request(space + "/api/items" + which, timeout: 9)
+        if let tag = known?.tag { request.setValue(tag, forHTTPHeaderField: "If-None-Match") }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try Self.expect([200, 304], response, data)
+        let answer = response as? HTTPURLResponse
+        if let known, answer?.statusCode == 304 { return known }
+        var listed = try JSONDecoder().decode(Listed.self, from: data)
+        listed.tag = answer?.value(forHTTPHeaderField: "ETag")
+        return listed
     }
 
-    func remove(_ id: String) async throws {
-        let (data, response) = try await URLSession.shared.data(for: request(space + "/api/files/\(id)", "DELETE", timeout: 15))
-        // somebody else may have removed it already
-        try Self.expect([204, 404], response, data)
+    func folders() async throws -> [FolderPath] { try JSONDecoder().decode([FolderPath].self, from: try await get(request(space + "/api/folders", timeout: 15))) }
+
+    func newFolder(_ name: String, in folder: String?) async throws {
+        try await send(try request(space + "/api/folders", "POST", timeout: 15, json: ["name": name, "folder": folder]), [201])
+    }
+
+    func rename(_ id: String, _ name: String) async throws { try await change(id, ["name": name]) }
+    func move(_ id: String, to folder: String?) async throws { try await change(id, ["folder": folder ?? ""]) }
+    func putBack(_ id: String) async throws { try await change(id, ["trashed": false]) }
+
+    private func change(_ id: String, _ what: some Encodable) async throws { try await send(try request(space + "/api/files/\(id)", "PATCH", timeout: 15, json: what), [200]) }
+
+    // 404: somebody else may have done it already
+    func trash(_ id: String) async throws { try await send(request(space + "/api/files/\(id)", "DELETE", timeout: 15), [204, 404]) }
+    func deleteForGood(_ id: String) async throws { try await send(request(space + "/api/trash/\(id)", "DELETE", timeout: 60), [204, 404]) }
+    func emptyTrash() async throws { try await send(request(space + "/api/trash", "DELETE", timeout: 60), [204]) }
+
+    /// Which of these contents (their SHA-256) the server has already.
+    func known(_ hashes: [String]) async throws -> Set<String> {
+        try JSONDecoder().decode(Set<String>.self, from: try await get(try request(space + "/api/known", "POST", timeout: 60, json: ["sha256": hashes])))
+    }
+
+    /// The server cannot read a HEIC, so the phone sends its small picture along. Nothing is lost without it.
+    func sendThumbnail(of picture: URL, for file: SharedFile) async {
+        guard file.previewType == "image/heic", let jpeg = smallPicture(picture) else { return }
+        var request = request(space + "/thumbnail/\(file.id)", "POST", timeout: 15)
+        request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        request.httpBody = jpeg
+        try? await send(request, [204])
     }
 
     func thumbnail(_ id: String) async throws -> Data { try await get(request(space + "/thumbnail/\(id)", timeout: 30)) }
@@ -73,10 +137,14 @@ struct Api: Equatable, Sendable {
         return String(decoding: try await get(request), as: UTF8.self)
     }
 
-    /// `name` is one the server takes (see `uploadName`). The body is the file itself.
-    func upload(_ name: String) -> URLRequest {
-        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-        var request = request(space + "/api/files?name=" + name.addingPercentEncoding(withAllowedCharacters: plain)!, "POST", timeout: 60)
+    private static func encoded(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"))!
+    }
+
+    /// `name` is one the server takes (see `uploadName`), `to` says where it goes: folder, path, at and sha256. The body is the file itself.
+    func upload(_ name: String, to: [String: String] = [:]) -> URLRequest {
+        let more = to.sorted { $0.key < $1.key }.map { "&\($0.key)=" + Self.encoded($0.value) }.joined()
+        var request = request(space + "/api/files?name=" + Self.encoded(name) + more, "POST", timeout: 60)
         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         return request
     }

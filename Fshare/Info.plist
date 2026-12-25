@@ -7,6 +7,16 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>id.situs.fshare.sync</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>processing</string>
+	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>With photo sync on, fshare copies your photos and videos to your own server. It never changes or deletes them.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>fshare sends and gets files from the computer on your own network.</string>
 </dict>

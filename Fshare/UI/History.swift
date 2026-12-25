@@ -8,7 +8,9 @@ struct History: View {
     @State private var pickingFiles = false
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
-    @State private var removing: SharedFile?
+    @State private var acting: Acting?
+    @State private var moving: Moving?
+    @State private var name = ""
     /// whether the end is on the screen
     @State private var latest = true
     @State private var height: CGFloat = 0
@@ -21,7 +23,7 @@ struct History: View {
 
     var body: some View {
         let days = timeline(model.files ?? [], query: model.query)
-        let uploads = model.uploads.list.filter { $0.isPrivate == model.api.isPrivate }
+        let uploads = model.uploads.list.filter { $0.isPrivate == model.api.isPrivate && !model.place.trash && $0.folder == model.place.folder }
         framed(ScrollViewReader { page in
             GeometryReader { area in
                 ScrollView {
@@ -52,6 +54,7 @@ struct History: View {
             .onChange(of: model.query) { page.scrollTo(Self.end, anchor: .bottom) }
         })
         .task(id: phase) { if phase == .active { await model.watch() } }
+        .onChange(of: phase) { if phase == .background { model.sync.ask() } }
         .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { if case let .success(files) = $0 { model.send(files) } }
         // like a browser: photos are handed over in a form every device can show (JPEG)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, selectionBehavior: .ordered, preferredItemEncoding: .compatible)
@@ -61,17 +64,56 @@ struct History: View {
         }
         .fullScreenCover(item: $model.viewed) { Viewer(api: model.api, file: $0).preferredColorScheme(.light) }
         .sheet(isPresented: $changing) { AddressSheet(model: model) }
-        .alert("Remove this file?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { file in
-            Button("Remove", role: .destructive) { model.remove(file) }
+        .sheet(item: $moving) { MoveSheet(model: model, moving: $0) }
+        .alert(acting?.title ?? "", isPresented: Binding { acting != nil } set: { if !$0 { acting = nil } }, presenting: acting) { now in
+            switch now {
+            case let .rename(item):
+                TextField("Name", text: $name)
+                Button("Save") { if let new = typed, new != item.name { model.rename(item, new) } }
+            case .newFolder:
+                TextField("Name", text: $name)
+                Button("Save") { if let new = typed { model.newFolder(new) } }
+            case let .delete(item): Button("Delete", role: .destructive) { model.deleteForGood(item) }
+            case .emptyTrash: Button("Empty", role: .destructive) { model.emptyTrash() }
+            case .move: EmptyView()
+            }
             Button("Cancel", role: .cancel) {}
-        } message: { Text(verbatim: "\($0.name) is removed from fshare\(model.api.isPrivate ? "" : " for everyone"). This cannot be undone.") }
+        } message: { now in
+            switch now {
+            case let .delete(item): Text(verbatim: "\(item.name) is deleted\(item.isFolder ? " with everything in it" : ""). This cannot be undone.")
+            case .emptyTrash: Text(verbatim: "Everything in it is deleted\(model.api.isPrivate ? "" : " for everyone"). This cannot be undone.")
+            default: EmptyView()
+            }
+        }
         .alert(model.message ?? "", isPresented: Binding { model.message != nil } set: { if !$0 { model.message = nil } }) { Button("OK") {} }
+    }
+
+    private var typed: String? {
+        let new = name.trimmingCharacters(in: .whitespaces)
+        return new.isEmpty ? nil : new
+    }
+
+    private func act(_ what: Acting) {
+        switch what {
+        case let .move(item): Task { if let folders = await model.folders() { moving = Moving(item: item, folders: folders) } }
+        case let .rename(item):
+            name = item.name
+            acting = what
+        default:
+            name = ""
+            acting = what
+        }
     }
 
     private func framed(_ history: some View) -> some View {
         Group { if model.api.loggedOut { Login(model: model) } else { history } }
-            .safeAreaInset(edge: .top, spacing: 0) { Header(model: model) { changing = true } }
-            .safeAreaInset(edge: .bottom, spacing: 0) { if !model.api.loggedOut { sendBar } }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                VStack(spacing: 0) {
+                    Header(model: model, onAddress: { changing = true }, onAct: act)
+                    if model.api.isPrivate, !model.api.loggedOut, model.place == Place(), model.query.isEmpty { SyncBar(sync: model.sync) }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !model.api.loggedOut, !model.place.trash { sendBar } }
             .background { Color.sky.overlay { Image("doodles").resizable(resizingMode: .tile) }.ignoresSafeArea().accessibilityHidden(true) }
             .foregroundStyle(Color.ink)
             .tint(.brand)
@@ -84,7 +126,7 @@ struct History: View {
                     .background(.white, in: .capsule).shadow(color: .black.opacity(0.08), radius: 1, y: 1).padding(.top, 10).accessibilityAddTraits(.isHeader)
                 ForEach(day.files) { file in
                     Message(own: isOwn(file)) {
-                        IconButton(icon: "trash-2", label: "Remove \(file.name)", tint: Color(hex: 0x5A7192)) { removing = file }
+                        ItemMenu(model: model, item: file, onAct: act) { Icon("ellipsis", size: 20).foregroundStyle(Color(hex: 0x5A7192)).frame(width: 44, height: 44).contentShape(.rect) }
                     } bubble: {
                         FileBubble(api: model.api, file: file, own: isOwn(file)) { model.viewed = file }
                     }
@@ -130,12 +172,14 @@ struct History: View {
         let lost = model.files == nil
         let address = model.api.base.components(separatedBy: "://").last!
         let searching = !lost && !model.query.trimmingCharacters(in: .whitespaces).isEmpty
-        if !lost || model.failed { // else the first answer is still on its way
+        let trash = model.place.trash
+        let folder = model.place.folder != nil
+        if lost ? model.failed : !trash || model.listed?.folders.isEmpty != false { // else the first answer is still on its way
             VStack(spacing: 4) {
                 Icon(lost ? "server" : "logo", size: 30).foregroundStyle(Color.brand).frame(width: 62, height: 62).background(.white, in: .rect(cornerRadius: 20)).padding(.bottom, 10)
-                Text(verbatim: lost ? "Can't reach the server" : searching ? "No matching files" : "No files yet").font(.headline).foregroundStyle(Color(hex: 0x223D62))
+                Text(verbatim: lost ? "Can't reach the server" : searching ? "No matching files" : trash ? "The trash is empty" : folder ? "No files in this folder" : "No files yet").font(.headline).foregroundStyle(Color(hex: 0x223D62))
                 Text(verbatim: lost ? "Nothing answers at \(address). The phone has to be on the same network, and fshare has to be switched on in Settings › Privacy & Security › Local Network."
-                    : searching ? "Try a different file name." : model.api.isPrivate ? "Files you send here are only for you." : "Send a file to start your history.")
+                    : searching ? "Try a different file name." : trash ? "What you remove stays here for 30 days." : folder ? "Files you send now go in here." : model.api.isPrivate ? "Files you send here are only for you." : "Send a file to start your history.")
                     .foregroundStyle(Color(hex: 0x4C6588)).multilineTextAlignment(.center).frame(maxWidth: 330)
                 if lost { Button { changing = true } label: { Pill(text: "Change address") }.buttonStyle(.plain).padding(.top, 14) }
             }
@@ -147,6 +191,7 @@ struct History: View {
 private struct Header: View {
     @Bindable var model: FshareModel
     let onAddress: () -> Void
+    let onAct: (Acting) -> Void
 
     var body: some View {
         VStack(spacing: 6) {
@@ -157,6 +202,7 @@ private struct Header: View {
                 Spacer()
                 if model.api.isPrivate, !model.api.loggedOut { Button { model.logout() } label: { Pill(text: "Log out", back: .clear, ink: .muted) }.buttonStyle(.plain) }
             }
+            if !model.api.loggedOut { Places(model: model, onAct: onAct).padding(.horizontal, -12) }
         }
         .padding(.horizontal, 12).padding(.vertical, 6)
         .frame(maxWidth: 844).frame(maxWidth: .infinity)

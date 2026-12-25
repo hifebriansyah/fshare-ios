@@ -2,13 +2,17 @@ import Foundation
 
 enum Kind: String, CaseIterable, Sendable { case image, video, audio, pdf, text, other }
 
-/// A file on the server. `previewType` is the type the server shows it as, nil when it has no preview.
+/// A file or a folder on the server. `previewType` is the type the server shows it as, nil when it has no preview.
 struct SharedFile: Decodable, Equatable, Identifiable, Sendable {
     let id: String
     let name: String
     let size: Int64
     let addedAt: Date
     let previewType: String?
+    /// the id of the folder it is in, nil at the top
+    var folder: String?
+    var isFolder = false
+    var inTrash = false
 
     var kind: Kind {
         guard let previewType else { return .other }
@@ -16,12 +20,12 @@ struct SharedFile: Decodable, Equatable, Identifiable, Sendable {
         return Kind.allCases.first { previewType.hasPrefix($0.rawValue + "/") } ?? .other
     }
 
-    /// the server makes small pictures of these only
-    var hasThumbnail: Bool { size > 0 && (previewType == "image/jpeg" || previewType == "image/png") }
+    /// the server has small pictures of these only; the one of a HEIC comes from the phone that sent it
+    var hasThumbnail: Bool { size > 0 && ["image/jpeg", "image/png", "image/heic"].contains(previewType) }
 }
 
 extension SharedFile {
-    private enum Key: CodingKey { case id, name, size, addedAt, previewType }
+    private enum Key: CodingKey { case id, name, size, addedAt, previewType, folder, isFolder, trashedAt }
 
     init(from decoder: any Decoder) throws {
         let o = try decoder.container(keyedBy: Key.self)
@@ -31,8 +35,23 @@ extension SharedFile {
             throw DecodingError.dataCorruptedError(forKey: .addedAt, in: o, debugDescription: "not a time")
         }
         self.init(id: try o.decode(String.self, forKey: .id), name: try o.decode(String.self, forKey: .name), size: try o.decode(Int64.self, forKey: .size),
-                  addedAt: date, previewType: try o.decodeIfPresent(String.self, forKey: .previewType))
+                  addedAt: date, previewType: try o.decodeIfPresent(String.self, forKey: .previewType),
+                  folder: try o.decodeIfPresent(String.self, forKey: .folder), isFolder: try o.decodeIfPresent(Bool.self, forKey: .isFolder) ?? false, inTrash: o.contains(.trashedAt))
     }
+}
+
+/// What is in a place: `path` are the folders from the top down to it, `files` the newest first.
+struct Listed: Decodable, Equatable, Sendable {
+    var path: [SharedFile]
+    var folders: [SharedFile]
+    var files: [SharedFile]
+    /// with this the server can tell that nothing changed
+    var tag: String?
+}
+
+/// A folder and the way to it from the top.
+struct FolderPath: Decodable, Identifiable, Sendable {
+    let id, path: String
 }
 
 /// A day of the history and its files, from the oldest to the newest.

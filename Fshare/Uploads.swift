@@ -8,12 +8,14 @@ final class Upload: Identifiable {
     let name: String
     /// to the files of the account, not to the shared ones
     let isPrivate: Bool
+    /// the folder it goes in, nil at the top
+    let folder: String?
     var started = false
     /// 0 to 1
     var progress = 0.0
     var error: String?
 
-    init(id: String, name: String, isPrivate: Bool) { (self.id, self.name, self.isPrivate) = (id, name, isPrivate) }
+    init(id: String, name: String, isPrivate: Bool, folder: String?) { (self.id, self.name, self.isPrivate, self.folder) = (id, name, isPrivate, folder) }
 }
 
 /// The files on their way to the server, one at a time. iOS itself sends them (a background session), so they go on when the app is left or
@@ -45,7 +47,7 @@ final class Uploads {
             for task in await session.allTasks.sorted(by: { $0.taskIdentifier < $1.taskIdentifier }) where task.state == .running || task.state == .suspended {
                 guard let (id, name) = Self.parts(task), tasks[id] == nil else { continue }
                 tasks[id] = task
-                list.append(Upload(id: id, name: name, isPrivate: Self.isPrivate(task)))
+                list.append(Upload(id: id, name: name, isPrivate: Self.isPrivate(task), folder: Self.folder(task)))
             }
             // copies nobody waits for any more
             let known = Set(list.map(\.id))
@@ -70,17 +72,17 @@ final class Uploads {
         return (id, uploadName(file.lastPathComponent))
     }
 
-    func send(_ id: String, _ name: String, to api: Api) {
-        let task = session.uploadTask(with: api.upload(name), fromFile: Self.folder.appending(path: id))
+    func send(_ id: String, _ name: String, to api: Api, _ folder: String?) {
+        let task = session.uploadTask(with: api.upload(name, to: folder.map { ["folder": $0] } ?? [:]), fromFile: Self.folder.appending(path: id))
         task.taskDescription = "\(id)/\(name)"
         tasks[id] = task
-        list.append(Upload(id: id, name: name, isPrivate: api.isPrivate))
+        list.append(Upload(id: id, name: name, isPrivate: api.isPrivate, folder: folder))
         task.resume()
     }
 
     /// Something that could not even be read.
-    func fail(_ name: String, isPrivate: Bool) {
-        let upload = Upload(id: UUID().uuidString, name: name, isPrivate: isPrivate)
+    func fail(_ name: String, isPrivate: Bool, _ folder: String?) {
+        let upload = Upload(id: UUID().uuidString, name: name, isPrivate: isPrivate, folder: folder)
         upload.error = "This file could not be read."
         list.append(upload)
     }
@@ -101,6 +103,11 @@ final class Uploads {
 
     private nonisolated static func isPrivate(_ task: URLSessionTask) -> Bool { task.originalRequest?.url?.path().hasPrefix("/me/") ?? false }
 
+    private nonisolated static func folder(_ task: URLSessionTask) -> String? {
+        guard let url = task.originalRequest?.url else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "folder" }?.value
+    }
+
     fileprivate func progress(_ id: String, _ part: Double) {
         guard let upload = list.first(where: { $0.id == id }) else { return }
         upload.started = true
@@ -109,7 +116,15 @@ final class Uploads {
 
     fileprivate func finish(_ id: String, _ isPrivate: Bool, _ result: Result<SharedFile, any Error>) {
         tasks[id] = nil
-        forget(id)
+        if case let .success(file) = result, file.previewType == "image/heic" {
+            let api = Api(base: Server.address, isPrivate: isPrivate, token: isPrivate ? Server.token : nil)
+            Task {
+                await api.sendThumbnail(of: Self.folder.appending(path: id), for: file)
+                forget(id)
+            }
+        } else {
+            forget(id)
+        }
         switch result {
         case let .success(file):
             if !isPrivate { Server.sent.insert(file.id) }

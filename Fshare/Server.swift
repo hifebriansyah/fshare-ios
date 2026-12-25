@@ -34,11 +34,20 @@ enum Server {
         }
         set {
             SecItemDelete(item as CFDictionary)
-            guard let newValue else { return }
+            guard let newValue else {
+                sync = false // whoever logs in next did not ask for it
+                return
+            }
             // also while the phone is locked: uploads go on then
             let new = item.merging([kSecValueData: Data(newValue.utf8), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 }
             SecItemAdd(new as CFDictionary, nil)
         }
+    }
+
+    /// Whether new photos and videos go to the account by themselves.
+    static var sync: Bool {
+        get { store.bool(forKey: "sync") }
+        set { store.set(newValue, forKey: "sync") }
     }
 
     private static var item: [CFString: Any] {

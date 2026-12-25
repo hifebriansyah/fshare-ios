@@ -19,6 +19,23 @@ struct FilesTests {
         #expect(files[1].previewType == nil)
     }
 
+    @Test func readsFoldersAndTheTrash() throws {
+        let json = """
+            {"path":[{"id":"f","name":"Photos","size":0,"addedAt":"2026-12-23T06:57:38Z","isFolder":true}],"folders":[],
+             "files":[{"id":"a","name":"a.heic","size":1,"addedAt":"2026-12-23T06:57:38Z","previewType":"image/heic","folder":"f","trashedAt":"2026-12-24T06:57:38Z"}]}
+            """
+        let listed = try JSONDecoder().decode(Listed.self, from: Data(json.utf8))
+        #expect(listed.path.map(\.isFolder) == [true])
+        #expect(listed.files[0].folder == "f" && listed.files[0].inTrash && listed.files[0].hasThumbnail)
+        #expect(listed.tag == nil)
+    }
+
+    @Test func aPhotoGoesInTheMonthOfThePhonesTime() throws {
+        let date = try Date("2026-11-30T18:00:00Z", strategy: .iso8601)
+        #expect(month(date, in: TimeZone(identifier: "Asia/Jakarta")!) == "2026-12")
+        #expect(Api(base: "http://h:1").upload("a", to: ["path": "Photos/2026-12", "at": "x"]).url?.absoluteString == "http://h:1/api/files?name=a&at=x&path=Photos%2F2026-12")
+    }
+
     @Test func daysAreThePhonesDaysAndTheNewestIsLast() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Jakarta")!

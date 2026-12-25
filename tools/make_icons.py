@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 LUCIDE = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "guru-web/node_modules/lucide-react"
 OUT = ROOT / "Fshare/Assets.xcassets"
-ICONS = ["arrow-down", "download", "file-text", "image", "music", "paperclip", "play", "plus", "search", "server", "trash-2", "video", "x"]
+ICONS = ["arrow-down", "download", "ellipsis", "file-text", "folder", "folder-plus", "image", "music", "paperclip", "pencil", "play", "plus", "search", "server", "trash-2", "video", "x"]
 INFO = {"info": {"author": "xcode", "version": 1}}
 
 

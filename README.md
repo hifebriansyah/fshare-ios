@@ -1,13 +1,13 @@
 # fshare for iOS
 
 The native iPhone and iPad app of [fshare](https://github.com/hifebriansyah/fshare-web) (project `../fshare-web`; the Android app is `../fshare-android`):
-share files between devices on the home network. Swift and SwiftUI, no WebView; iOS 17 and later. The server needs no change for it.
+share files between devices on the home network. Swift and SwiftUI, no WebView; iOS 17 and later.
 
 ## What it does
 
 - **Shared** and **My files**: the shared files need no login. My files are only for your account, which is made on the server (see the README of the
   website). Files go to the one that is open, also from the share sheet, which says where.
-- The same history as the web page: the newest file at the bottom, grouped by day, this phone's own files on the right. Search by name. The list
+- The same history as the web page: the newest file at the bottom, grouped by day, this phone's own files on the right. Search by name, in all folders. The list
   refreshes every 5 seconds while the app is open.
 - **Send**: choose files or photos in the app. Uploads go one at a time, show their progress, can be cancelled, and iOS goes on with them when the
   app is left. Photos are sent in a form every device can show (JPEG).
@@ -15,7 +15,12 @@ share files between devices on the home network. Swift and SwiftUI, no WebView; 
   Shared text and links are sent as a text file.
 - **Look**: pictures and PDF (Quick Look), video, audio and text (the first 256 KB). iOS cannot play WebM and Ogg: download those.
 - **Download** gets the file and opens iOS's own sheet, to save it to Files or Photos or hand it to another app. Keep the app open meanwhile.
-- **Remove** asks first: it removes the file for everyone.
+- **Folders**: make, rename and remove them, and move files into them. A folder itself cannot be moved.
+- **Trash**: what you remove can be put back for 30 days.
+- **Photo sync** copies every photo and video on the phone to My files, by month (`Photos/2026-12`): the old ones and each new one, the originals,
+  with the edited version and the moving part of a Live Photo. Only on Wi-Fi. What the server has already is not sent again. It is a copy, one way:
+  nothing is ever deleted, not on the phone and not on the server. iOS lets it work while the app is open and now and then on its own, so keep the
+  app open the first time. Voice Memos are closed to other apps: share those to fshare.
 
 ## Server address
 
@@ -51,9 +56,10 @@ cd ../fshare-web && cargo build && HOME=/tmp/fshare-test ./target/debug/fshare
 | `Fshare/Files.swift` | A shared file, the history by day, names, sizes and addresses |
 | `Fshare/Api.swift` | The server's API |
 | `Fshare/Uploads.swift` | The queue, sent by iOS in the background |
+| `Fshare/Sync.swift` | Photo sync |
 | `Fshare/FshareModel.swift` | The list and what is sent |
 | `Fshare/Server.swift` | The server's address, the login, and which files this phone sent |
 | `Fshare/Pictures.swift` | Small pictures and first frames of videos |
-| `Fshare/UI/` | The history, the login, a file over the whole screen, the download button, colours |
+| `Fshare/UI/` | The history, the folders and the trash, the login, a file over the whole screen, the download button, colours |
 | `FshareShare/` | The share extension |
 | `tools/make_icons.py` | Writes `Assets.xcassets`: the icons ([Lucide](https://lucide.dev), ISC License), the logo, the wallpaper and the app icon (needs Pillow) |
