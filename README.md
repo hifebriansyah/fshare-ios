@@ -8,8 +8,9 @@ share files between devices, at home and from anywhere. Swift and SwiftUI, no We
 - **Shared** and **My files**: the shared files need no login at home. My files are only for your account. Files go to the one that is open, also from the share sheet, which says where.
 - The same history as the web page: the newest file at the bottom, grouped by day, this phone's own files on the right. Search by name, in all folders. The list
   refreshes every 5 seconds while the app is open.
-- **Send**: choose files or photos in the app. Uploads go one at a time, show their progress, can be cancelled, and iOS goes on with them when the
+- **Send**: choose files or photos in the app, or take a photo with the camera button. Uploads go one at a time, show their progress, can be cancelled, and iOS goes on with them when the
   app is left. Photos are sent in a form every device can show (JPEG).
+- A photo from the camera button is only sent, not kept in Photos.
 - **Share from another app**: choose fshare in its share sheet. It sends at once and closes when everything has arrived; keep it open until then.
   Shared text and links are sent as a text file.
 - **Look**: pictures and PDF (Quick Look), video, audio and text (the first 256 KB). iOS cannot play WebM and Ogg: download those.

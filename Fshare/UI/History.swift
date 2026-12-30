@@ -7,6 +7,7 @@ struct History: View {
     @State private var changing = false
     @State private var pickingFiles = false
     @State private var pickingPhotos = false
+    @State private var takingPhoto = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var acting: Acting?
     @State private var moving: Moving?
@@ -63,6 +64,7 @@ struct History: View {
             if !photos.isEmpty { model.send(photos) }
             photos = []
         }
+        .fullScreenCover(isPresented: $takingPhoto) { Camera { model.send($0) }.ignoresSafeArea() }
         .fullScreenCover(item: $model.viewed) { Viewer(api: model.api, file: $0).preferredColorScheme(.light) }
         .sheet(isPresented: $changing) { AddressSheet(model: model) }
         .sheet(item: $people) { PeopleSheet(model: model, people: $0.people) }
@@ -155,25 +157,35 @@ struct History: View {
     private func isOwn(_ file: SharedFile) -> Bool { model.api.isPrivate || model.sent.contains(file.id) }
 
     private var sendBar: some View {
-        Menu {
-            Button("Files") { pickingFiles = true }
-            Button("Photos and videos") { pickingPhotos = true }
-        } label: {
-            HStack(spacing: 9) {
-                Icon("paperclip")
-                Text(verbatim: "Send files").font(.subheadline)
-                Spacer()
-                Pill(text: "Choose files", icon: "plus")
+        HStack(spacing: 9) {
+            sendMenu {
+                HStack(spacing: 9) {
+                    Icon("paperclip")
+                    Text(verbatim: "Send files").font(.subheadline).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Color.muted)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
             }
-            .foregroundStyle(Color.muted)
-            .padding(EdgeInsets(top: 6, leading: 18, bottom: 6, trailing: 6))
-            .background(.white, in: .capsule)
-            .contentShape(.capsule)
+            .accessibilityLabel("Send files")
+            IconButton(icon: "camera", label: "Take a photo") {
+                if Camera.available { takingPhoto = true } else { model.message = "There is no camera on this device" }
+            }
+            sendMenu { Pill(text: "Choose files", icon: "plus").fixedSize() }.fixedSize()
         }
-        .accessibilityLabel("Send files")
+        .padding(EdgeInsets(top: 6, leading: 18, bottom: 6, trailing: 6))
+        .background(.white, in: .capsule)
         .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
         .frame(maxWidth: 820)
         .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+
+    private func sendMenu(@ViewBuilder label: () -> some View) -> some View {
+        Menu {
+            Button("Files") { pickingFiles = true }
+            Button("Photos and videos") { pickingPhotos = true }
+        } label: { label() }
     }
 
     @ViewBuilder

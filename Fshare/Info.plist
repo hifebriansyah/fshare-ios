@@ -26,6 +26,8 @@
 	<array>
 		<string>processing</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>The camera button takes a photo and sends it to your own server.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>With photo sync on, fshare copies your photos and videos to your own server. It never changes or deletes them.</string>
 	<key>NSLocalNetworkUsageDescription</key>

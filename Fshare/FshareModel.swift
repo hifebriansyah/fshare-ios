@@ -167,6 +167,23 @@ final class FshareModel {
         }
     }
 
+    /// A photo made with the button in the app.
+    func send(_ photo: UIImage) {
+        query = ""
+        let (api, folder) = (api, place.folder)
+        let now = Date.now.formatted(Date.VerbatimFormatStyle(format: "\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)", timeZone: .current, calendar: Calendar(identifier: .gregorian)))
+        let name = "Photo \(now).jpg"
+        Task {
+            let taken = await Task.detached { () -> (id: String, name: String)? in
+                let file = URL.temporaryDirectory.appending(path: name)
+                defer { try? FileManager.default.removeItem(at: file) }
+                guard let jpeg = photo.jpegData(compressionQuality: 0.9), (try? jpeg.write(to: file)) != nil else { return nil }
+                return try? Uploads.take(file)
+            }.value
+            if let taken { uploads.send(taken.id, taken.name, to: api, folder) } else { uploads.fail(name, isPrivate: api.isPrivate, folder) }
+        }
+    }
+
     func newFolder(_ name: String) { change { [folder = place.folder] in try await $0.newFolder(name, in: folder) } }
     func rename(_ item: SharedFile, _ name: String) { change { try await $0.rename(item.id, name) } }
     func move(_ item: SharedFile, to folder: String?) { change { try await $0.move(item.id, to: folder) } }
